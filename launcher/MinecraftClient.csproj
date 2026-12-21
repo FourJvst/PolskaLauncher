@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- Automatic release workflow reads the launcher version property. -->
+    <!-- Automatic release workflow reads the launcher version property; Discord commit fallback enabled. -->
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <AssemblyName>ZERO CLIENT</AssemblyName>
