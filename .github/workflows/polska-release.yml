@@ -40,6 +40,7 @@ jobs:
           } else {
             "RELEASE_EXISTS=false" | Out-File -FilePath $env:GITHUB_ENV -Append
           }
+          exit 0
 
       - name: Set up Java
         if: env.RELEASE_EXISTS != 'true'
