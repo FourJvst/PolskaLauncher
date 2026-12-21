@@ -1,0 +1,111 @@
+name: PolskaLauncher release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'launcher/MinecraftClient.csproj'
+      - 'launcher/**'
+      - 'mods/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read launcher version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content launcher/MinecraftClient.csproj
+          $version = $project.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if (-not $version) { throw "Version is missing in launcher/MinecraftClient.csproj" }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "TAG=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Check whether release already exists
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (gh release view "$env:TAG" --repo "${{ github.repository }}" *> $null) {
+            "RELEASE_EXISTS=true" | Out-File -FilePath $env:GITHUB_ENV -Append
+          } else {
+            "RELEASE_EXISTS=false" | Out-File -FilePath $env:GITHUB_ENV -Append
+          }
+
+      - name: Set up Java
+        if: env.RELEASE_EXISTS != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up .NET
+        if: env.RELEASE_EXISTS != 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build Fabric mod
+        if: env.RELEASE_EXISTS != 'true'
+        shell: pwsh
+        working-directory: mods/RequiredFabricMod
+        run: |
+          if (Test-Path gradlew.bat) { .\gradlew.bat assemble --no-daemon } else { .\gradlew assemble --no-daemon }
+
+      - name: Build Forge mod
+        if: env.RELEASE_EXISTS != 'true'
+        shell: pwsh
+        working-directory: mods/RequiredFabricMod
+        run: |
+          .\gradlew.bat -p ..\RequiredForgeMod assemble --no-daemon
+
+      - name: Build NeoForge mod
+        if: env.RELEASE_EXISTS != 'true'
+        shell: pwsh
+        working-directory: mods/RequiredFabricMod
+        run: |
+          .\gradlew.bat -p ..\RequiredNeoForgeMod assemble --no-daemon
+
+      - name: Publish launcher
+        if: env.RELEASE_EXISTS != 'true'
+        shell: pwsh
+        working-directory: launcher
+        run: |
+          dotnet publish .\MinecraftClient.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o publish-polska-$env:VERSION-final
+
+      - name: Verify launcher file
+        if: env.RELEASE_EXISTS != 'true'
+        shell: pwsh
+        run: |
+          $exe = "launcher/publish-polska-$env:VERSION-final/PolskaLauncher.exe"
+          if (-not (Test-Path $exe)) { throw "PolskaLauncher.exe was not built" }
+          $version = (Get-Item $exe).VersionInfo.FileVersion
+          if ($version -notlike "$env:VERSION*") { throw "Unexpected EXE version: $version" }
+          (Get-FileHash $exe -Algorithm SHA256).Hash | Out-File "launcher/publish-polska-$env:VERSION-final/SHA256.txt"
+
+      - name: Create GitHub release
+        if: env.RELEASE_EXISTS != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $folder = "launcher/publish-polska-$env:VERSION-final"
+          gh release create "$env:TAG" `
+            "$folder/PolskaLauncher.exe" `
+            "$folder/SHA256.txt" `
+            --repo "${{ github.repository }}" `
+            --title "PolskaLauncher $env:TAG" `
+            --generate-notes
