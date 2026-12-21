@@ -1,0 +1,59 @@
+name: Discord release update
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send release announcement
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RELEASE_NAME: ${{ github.event.release.name || github.event.release.tag_name || 'PolskaLauncher Update' }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+          RELEASE_URL: ${{ github.event.release.html_url || github.server_url }}
+          RELEASE_BODY: ${{ github.event.release.body || 'Eine neue PolskaLauncher-Version wurde veröffentlicht.' }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "DISCORD_WEBHOOK_URL is not configured."
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import json
+          import os
+
+          def trunc(value, limit):
+              value = (value or "").strip()
+              return value if len(value) <= limit else value[:limit - 1].rstrip() + "…"
+
+          name = trunc(os.environ.get("RELEASE_NAME") or "PolskaLauncher Update", 150)
+          tag = trunc(os.environ.get("RELEASE_TAG"), 50)
+          url = os.environ.get("RELEASE_URL") or "https://github.com/FourJvst/PolskaLauncher"
+          body = trunc(os.environ.get("RELEASE_BODY") or "Eine neue PolskaLauncher-Version wurde veröffentlicht.", 1500)
+
+          payload = {
+              "username": "PolskaLauncher Updates",
+              "embeds": [{
+                  "title": name,
+                  "description": body,
+                  "url": url,
+                  "color": 9442303,
+                  "fields": ([{"name": "Version", "value": f"`{tag}`", "inline": True}] if tag else []),
+                  "footer": {"text": "PolskaLauncher"},
+              }]
+          }
+          with open("discord-payload.json", "w", encoding="utf-8") as file:
+              json.dump(payload, file, ensure_ascii=False)
+          PY
+
+          curl --fail --silent --show-error \
+            -H "Content-Type: application/json" \
+            --data-binary @discord-payload.json \
+            "$DISCORD_WEBHOOK_URL"

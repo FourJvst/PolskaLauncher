@@ -1,5 +1,20 @@
 # PolskaLauncher
 
+## Discord-Update-Benachrichtigungen
+
+GitHub veröffentlicht in `.github/workflows/discord-release.yml` eine Discord-Nachricht,
+sobald ein GitHub-Release veröffentlicht wird.
+
+1. Erstelle in Discord einen Kanal-Webhook.
+2. Öffne das GitHub-Repository → **Settings** → **Secrets and variables** → **Actions**.
+3. Lege das Repository-Secret `DISCORD_WEBHOOK_URL` an.
+4. Trage als Wert die Discord-Webhook-URL ein.
+5. Veröffentliche ein neues GitHub-Release. Die Workflow-Action sendet dann automatisch eine Embed-Nachricht.
+
+Die Webhook-URL darf nicht in Dateien, Commits, Issues oder Release-Beschreibungen
+stehen. Wenn eine Webhook-URL bereits öffentlich geteilt wurde, muss sie in Discord
+gelöscht und neu erstellt werden.
+
 PolskaLauncher ist ein moderner Windows-Desktop-Launcher für Minecraft Java
 Edition auf Basis von CmlLib.Core.
 
