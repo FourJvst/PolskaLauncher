@@ -27,7 +27,7 @@ internal sealed class DiscordPresence : IDisposable
     {
         _report = report;
         _pipePrefix = pipePrefix;
-        _activity = new PresenceActivity("🦅 Im PolskaLauncher", "Bereit für dein Abenteuer", _launcherStarted);
+        _activity = new PresenceActivity("🦅 Im ZERO CLIENT", "Bereit für dein Abenteuer", _launcherStarted);
         _ = RunAsync(_stop.Token);
     }
 
@@ -36,7 +36,7 @@ internal sealed class DiscordPresence : IDisposable
         lock (_lock)
         {
             _activity = version is null
-                ? new PresenceActivity("🦅 Im PolskaLauncher", "Bereit für dein Abenteuer", _launcherStarted)
+                ? new PresenceActivity("🦅 Im ZERO CLIENT", "Bereit für dein Abenteuer", _launcherStarted)
                 : new PresenceActivity("⛏️ Spielt Minecraft",
                     server is null ? $"Version {version}" : $"Version {version} · {server}",
                     started ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -221,7 +221,7 @@ internal sealed class DiscordPresence : IDisposable
                         details = activity.Details,
                         state = activity.State,
                         timestamps = new { start = activity.Started },
-                        assets = new { large_image = LogoUrl, large_text = "PolskaLauncher" }
+                        assets = new { large_image = LogoUrl, large_text = "ZERO CLIENT" }
                     }
                 },
                 nonce = Guid.NewGuid().ToString("N")

@@ -101,7 +101,7 @@ internal sealed class LauncherForm : Form
 
     public LauncherForm()
     {
-        Text = "PolskaLauncher";
+        Text = "ZERO CLIENT";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(1080, 720);
         Size = new Size(1320, 850);
@@ -242,7 +242,7 @@ internal sealed class LauncherForm : Form
         brand.Controls.Add(logoMark);
         brand.Controls.Add(new Label
         {
-            Text = "POLSKALAUNCHER",
+            Text = "ZERO CLIENT",
             ForeColor = Color.White,
             Font = new Font("Segoe UI Black", 14, FontStyle.Bold),
             AutoSize = true,
@@ -312,7 +312,7 @@ internal sealed class LauncherForm : Form
         var headerBrand = new Panel { Dock = DockStyle.Fill };
         headerBrand.Controls.Add(new Label
         {
-            Text = "POLSKALAUNCHER",
+            Text = "ZERO CLIENT",
             ForeColor = Color.White,
             Font = new Font("Segoe UI Semibold", 13, FontStyle.Bold),
             Location = new Point(0, 4),
@@ -369,7 +369,7 @@ internal sealed class LauncherForm : Form
         bottomBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 174));
         bottomBar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _statusLabel.Text = "PolskaLauncher wird vorbereitet …";
+        _statusLabel.Text = "ZERO CLIENT wird vorbereitet …";
         _statusLabel.Dock = DockStyle.Fill;
         _statusLabel.ForeColor = MutedColor;
         _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
@@ -470,8 +470,8 @@ internal sealed class LauncherForm : Form
     private static Image LoadBrandLogo()
     {
         using Stream stream = typeof(LauncherForm).Assembly.GetManifestResourceStream(
-            "MinecraftClient.Assets.PolskaLauncherLogo.png") ??
-            throw new InvalidOperationException("Das eingebettete PolskaLauncher-Logo fehlt.");
+            "MinecraftClient.Assets.ZeroClientLogo.png") ??
+            throw new InvalidOperationException("Das eingebettete ZERO CLIENT-Logo fehlt.");
         using var source = Image.FromStream(stream);
         return new Bitmap(source);
     }
@@ -534,7 +534,7 @@ internal sealed class LauncherForm : Form
         }, 0, 1);
         heroText.Controls.Add(new Label
         {
-            Text = "POLSKALAUNCHER",
+            Text = "ZERO CLIENT",
             Dock = DockStyle.Fill,
             ForeColor = Color.White,
             Font = new Font("Segoe UI Black", 44, FontStyle.Bold),
@@ -711,7 +711,7 @@ internal sealed class LauncherForm : Form
     private void BuildInfoPage()
     {
         var page = _pages["info"];
-        AddPageHeading(page, "Info", "Über PolskaLauncher und die verwendeten Dienste.");
+        AddPageHeading(page, "Info", "Über ZERO CLIENT und die verwendeten Dienste.");
         var card = CreateCard(360);
         card.Dock = DockStyle.Fill;
         card.Margin = new Padding(8);
@@ -728,7 +728,7 @@ internal sealed class LauncherForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.Controls.Add(CardCaption("POLSKALAUNCHER", 0, 0), 0, 0);
+        layout.Controls.Add(CardCaption("ZERO CLIENT", 0, 0), 0, 0);
         layout.Controls.Add(new Label
         {
             Text = "Minecraft Java Edition mit modernen Profilen, Mod-Management und integriertem Freundes-Chat.",
@@ -743,7 +743,7 @@ internal sealed class LauncherForm : Form
         }, 0, 2);
         layout.Controls.Add(new Label
         {
-            Text = "Minecraft und Mojang sind Marken von Mojang Studios. PolskaLauncher ist ein unabhängiger Launcher.",
+            Text = "Minecraft und Mojang sind Marken von Mojang Studios. ZERO CLIENT ist ein unabhängiger Launcher.",
             ForeColor = MutedColor,
             Dock = DockStyle.Fill
         }, 0, 3);
@@ -1555,7 +1555,7 @@ internal sealed class LauncherForm : Form
                                            TaskCanceledException)
         {
             SetStatus("Freundes-Chat konnte nicht aktualisiert werden.");
-            Trace.TraceWarning("PolskaLauncher Chat: {0}", exception.Message);
+            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
         }
         finally
         {
@@ -1581,7 +1581,7 @@ internal sealed class LauncherForm : Form
                                            TaskCanceledException)
         {
             SetStatus("Freundschaftsanfrage konnte nicht gesendet werden.");
-            Trace.TraceWarning("PolskaLauncher Chat: {0}", exception.Message);
+            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
         }
     }
 
@@ -1600,7 +1600,7 @@ internal sealed class LauncherForm : Form
                                            TaskCanceledException)
         {
             SetStatus("Freundschaftsanfrage konnte nicht verarbeitet werden.");
-            Trace.TraceWarning("PolskaLauncher Chat: {0}", exception.Message);
+            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
         }
     }
 
@@ -1623,7 +1623,7 @@ internal sealed class LauncherForm : Form
                                            TaskCanceledException)
         {
             SetStatus("Nachricht konnte nicht gesendet werden.");
-            Trace.TraceWarning("PolskaLauncher Chat: {0}", exception.Message);
+            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
         }
     }
 
@@ -1935,7 +1935,7 @@ internal sealed class LauncherForm : Form
                                            InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             SetStatus("Profil konnte nicht geöffnet werden.");
-            Trace.TraceWarning("PolskaLauncher Profil: {0}", exception.Message);
+            Trace.TraceWarning("ZERO CLIENT Profil: {0}", exception.Message);
         }
     }
 
@@ -1960,7 +1960,7 @@ internal sealed class LauncherForm : Form
                                            TaskCanceledException)
         {
             SetStatus("Freund konnte nicht entfernt werden.");
-            Trace.TraceWarning("PolskaLauncher Chat: {0}", exception.Message);
+            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
         }
     }
 
@@ -2316,15 +2316,15 @@ internal sealed class LauncherForm : Form
             {
                 if (string.IsNullOrWhiteSpace(executable))
                     throw new InvalidOperationException("Der Launcher-Pfad konnte nicht ermittelt werden.");
-                key?.SetValue("PolskaLauncher", $"\"{executable}\"");
+                key?.SetValue("ZERO CLIENT", $"\"{executable}\"");
             }
             else
             {
-                key?.DeleteValue("PolskaLauncher", false);
+                key?.DeleteValue("ZERO CLIENT", false);
             }
             _profileStore.Save(_state);
             SetStatus(_state.StartWithWindows
-                ? "PolskaLauncher startet jetzt automatisch mit Windows."
+                ? "ZERO CLIENT startet jetzt automatisch mit Windows."
                 : "Automatischer Windows-Start wurde deaktiviert.");
         }
         catch (Exception exception)
@@ -2853,7 +2853,7 @@ internal sealed class LauncherForm : Form
 
         if (RequiredLauncherMod.AppliesTo(profile))
         {
-            SetStatus("Prüfe die erforderliche PolskaLauncher-Mod …");
+            SetStatus("Prüfe die erforderliche ZERO CLIENT-Mod …");
             RequiredLauncherMod.EnsureInstalled(profile, modsDirectory);
         }
 
@@ -3910,7 +3910,7 @@ internal sealed class LauncherForm : Form
                 throw new InvalidOperationException("Die Microsoft-Anmeldung ist abgelaufen. Bitte melde dich erneut an.");
             }
 
-            temporaryPath = Path.Combine(Path.GetTempPath(), $"PolskaLauncher-skin-{Guid.NewGuid():N}.png");
+            temporaryPath = Path.Combine(Path.GetTempPath(), $"ZERO CLIENT-skin-{Guid.NewGuid():N}.png");
             using (var source = File.OpenRead(selectedPath))
             using (var destination = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {

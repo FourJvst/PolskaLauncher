@@ -61,7 +61,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ service: "PolskaLauncher Presence", status: "running" });
+      return json({ service: "ZERO CLIENT Presence", status: "running" });
     }
     if (request.method !== "POST" ||
         !["/challenge", "/verify", "/heartbeat", "/status", "/end", "/redeem",

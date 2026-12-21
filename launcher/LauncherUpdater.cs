@@ -14,7 +14,7 @@ internal sealed record LauncherUpdateProgress(Version Version, long Downloaded, 
 internal static class LauncherUpdater
 {
     private const string Repository = "FourJvst/PolskaLauncher";
-    private const string AssetName = "PolskaLauncher.exe";
+    private const string AssetName = "ZERO CLIENT.exe";
     private const long MaximumAssetSize = 512L * 1024 * 1024;
     private static readonly Uri LatestRelease = new($"https://api.github.com/repos/{Repository}/releases/latest");
     private static readonly HttpClient Client = CreateClient();
@@ -368,7 +368,7 @@ internal static class LauncherUpdater
     private static HttpClient CreateClient()
     {
         var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(10) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("PolskaLauncher-Updater/1.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ZERO CLIENT-Updater/1.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "polskalauncher_required",
   "version": "0.1.0",
-  "name": "PolskaLauncher Vorbereitung",
-  "description": "Vorbereitung fuer eine spaetere PolskaLauncher-Integration. Die Spielererkennung ist noch nicht implementiert.",
+  "name": "ZERO CLIENT Vorbereitung",
+  "description": "Vorbereitung fuer eine spaetere ZERO CLIENT-Integration.",
   "environment": "client",
   "depends": {
     "fabricloader": "*",

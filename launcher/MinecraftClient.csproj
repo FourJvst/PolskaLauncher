@@ -1,20 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- Automatic release workflow reads the version property for PolskaLauncher. -->
+    <!-- Automatic release workflow reads the launcher version property. -->
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <AssemblyName>PolskaLauncher</AssemblyName>
-    <AssemblyTitle>PolskaLauncher</AssemblyTitle>
-    <Product>PolskaLauncher</Product>
+    <AssemblyName>ZERO CLIENT</AssemblyName>
+    <AssemblyTitle>ZERO CLIENT</AssemblyTitle>
+    <Product>ZERO CLIENT</Product>
     <Version>1.0.31</Version>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationIcon>Assets\PolskaLauncher.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\ZeroClient.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Assets\PolskaLauncherLogo.png">
-      <LogicalName>MinecraftClient.Assets.PolskaLauncherLogo.png</LogicalName>
+    <EmbeddedResource Include="Assets\ZeroClientLogo.png">
+      <LogicalName>MinecraftClient.Assets.ZeroClientLogo.png</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="../mods/RequiredFabricMod/build/libs/polskalauncher-required.jar">
       <LogicalName>MinecraftClient.RequiredFabricMod.polskalauncher-required.jar</LogicalName>

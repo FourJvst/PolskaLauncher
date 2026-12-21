@@ -51,7 +51,7 @@ public final class FourModsConfig {
                     "Wählt eine clientseitige Tanz-Animation für deinen Spieler.", false,
                     null, 0, 0, 0, "Emote", List.of("Off", "Dance", "Wave"), "Off"),
             new Module("cosmetics-cape", "Cape", "Cosmetics",
-                    "Aktiviert ein lokales violettes PolskaLauncher-Cape.", false,
+                    "Aktiviert ein lokales violettes ZERO CLIENT-Cape.", false,
                     null, 0, 0, 0, "Cape", List.of("Off", "Purple"), "Off"));
 
     private static FourModsConfig instance;

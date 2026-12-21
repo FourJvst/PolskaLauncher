@@ -57,7 +57,7 @@ internal sealed class GameConsoleForm : Form
 
     public Task StartCapture(Process process)
     {
-        Append("[PolskaLauncher] Minecraft wurde gestartet." + Environment.NewLine);
+        Append("[ZERO CLIENT] Minecraft wurde gestartet." + Environment.NewLine);
         return ObserveAsync(process);
     }
 
@@ -68,12 +68,12 @@ internal sealed class GameConsoleForm : Form
             Task output = ReadStreamAsync(process.StandardOutput, false);
             Task error = ReadStreamAsync(process.StandardError, true);
             await Task.WhenAll(output, error, process.WaitForExitAsync()).ConfigureAwait(false);
-            Append($"{Environment.NewLine}[PolskaLauncher] Minecraft wurde beendet (Code {process.ExitCode}).{Environment.NewLine}");
+            Append($"{Environment.NewLine}[ZERO CLIENT] Minecraft wurde beendet (Code {process.ExitCode}).{Environment.NewLine}");
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException)
         {
             Trace.TraceError($"Minecraft-Konsole: {exception}");
-            Append($"{Environment.NewLine}[PolskaLauncher] Konsolenausgabe konnte nicht gelesen werden: {exception.Message}{Environment.NewLine}");
+            Append($"{Environment.NewLine}[ZERO CLIENT] Konsolenausgabe konnte nicht gelesen werden: {exception.Message}{Environment.NewLine}");
         }
     }
 

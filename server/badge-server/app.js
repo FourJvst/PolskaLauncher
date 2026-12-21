@@ -56,7 +56,7 @@ function createServer({ db, config, fetchImpl = globalThis.fetch, logger = conso
   const server = http.createServer(async (req, res) => {
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
-      if (req.method === 'GET' && path === '/') return send(res, 200, { service: 'PolskaLauncher Presence', status: 'running' });
+      if (req.method === 'GET' && path === '/') return send(res, 200, { service: 'ZERO CLIENT Presence', status: 'running' });
       if (req.method !== 'POST' || !postPaths.has(path) || (path === '/migration/import' && !config.migration))
         return send(res, 404, { error: 'Not found' });
       if (path === '/migration/import') {

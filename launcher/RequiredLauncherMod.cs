@@ -148,7 +148,7 @@ internal static class RequiredLauncherMod
     private static byte[] ReadResource(string resourceName)
     {
         using Stream resource = typeof(RequiredLauncherMod).Assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException("Die erforderliche PolskaLauncher-Mod fehlt im Launcher.");
+            ?? throw new InvalidOperationException("Die erforderliche ZERO CLIENT-Mod fehlt im Launcher.");
         using var buffer = new MemoryStream();
         resource.CopyTo(buffer);
         return buffer.ToArray();

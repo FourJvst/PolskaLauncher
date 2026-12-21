@@ -41,7 +41,7 @@ public final class RegisteredPlayers {
         this.secret = secret.clone();
         this.ttlNanos = ttlMillis * 1_000_000L;
         this.retryMillis = retryMillis;
-        Thread worker = new Thread(this::run, "PolskaLauncher-Badge");
+        Thread worker = new Thread(this::run, "ZERO CLIENT-Badge");
         worker.setDaemon(true);
         worker.start();
     }
@@ -60,7 +60,7 @@ public final class RegisteredPlayers {
             if (port < 1 || port > 65535 || secret.length != 32) throw new IllegalArgumentException();
             return new RegisteredPlayers(port, secret, 30_000, 3_000);
         } catch (IllegalArgumentException | NullPointerException exception) {
-            System.err.println("[PolskaLauncher] Ungültige Konfiguration für die Badge-Verbindung");
+            System.err.println("[ZERO CLIENT] Ungültige Konfiguration für die Badge-Verbindung");
             return null;
         }
     }
@@ -100,7 +100,7 @@ public final class RegisteredPlayers {
                 reported = false;
             } catch (IOException | GeneralSecurityException | IllegalArgumentException exception) {
                 if (!reported) {
-                    System.err.println("[PolskaLauncher] Badge-Verbindung fehlgeschlagen: " + exception.getMessage());
+                    System.err.println("[ZERO CLIENT] Badge-Verbindung fehlgeschlagen: " + exception.getMessage());
                     reported = true;
                 }
                 synchronized (lock) {

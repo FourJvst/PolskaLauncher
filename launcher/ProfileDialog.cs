@@ -8,7 +8,7 @@ internal sealed class ProfileDialog : Form
 
     public ProfileDialog(IReadOnlyList<string> versions)
     {
-        Text = "PolskaLauncher · Neues Profil";
+        Text = "ZERO CLIENT · Neues Profil";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;

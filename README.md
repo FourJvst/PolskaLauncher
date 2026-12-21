@@ -1,4 +1,4 @@
-# PolskaLauncher
+# ZERO CLIENT
 
 Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
 
@@ -17,7 +17,7 @@ Die Webhook-URL darf nicht in Dateien, Commits, Issues oder Release-Beschreibung
 stehen. Wenn eine Webhook-URL bereits öffentlich geteilt wurde, muss sie in Discord
 gelöscht und neu erstellt werden.
 
-PolskaLauncher ist ein moderner Windows-Desktop-Launcher für Minecraft Java
+ZERO CLIENT ist ein moderner Windows-Desktop-Launcher für Minecraft Java
 Edition auf Basis von CmlLib.Core.
 
 Die Spielansicht bietet eine dunkle Navigation mit leuchtend grünen Akzenten,
@@ -152,7 +152,7 @@ Startknopf und Skinmodell bleiben dabei in einer gut bedienbaren Größe.
 Spielausgaben können persönliche Informationen enthalten. Prüfe sie, bevor du
 sie kopierst oder weitergibst.
 
-Der Produktname und die Verknüpfung heißen PolskaLauncher. Der bisherige
+Der Produktname und die Verknüpfung heißen ZERO CLIENT. Der bisherige
 Profil- und Instanzordner bleibt absichtlich unverändert, damit vorhandene
 Profile und Spielstände erhalten bleiben.
 
@@ -172,7 +172,7 @@ Der Minecraft-Zugriffstoken wird ausschließlich an Mojang, nicht an den Worker
 Spieler an den Badge-Dienst. Die Registrierung erfolgt automatisch; eine Löschung
 wird nicht per Launcher angeboten und muss derzeit vom Betreiber vorgenommen
 werden. Der Konto-Nachweis bestätigt
-nicht, dass tatsächlich ein unveränderter PolskaLauncher verwendet wird.
+nicht, dass tatsächlich ein unveränderter ZERO CLIENT verwendet wird.
 Der Betreiber muss Nutzer über diese Datenverarbeitung informieren und vor
 öffentlichem Betrieb Zugriffsbeschränkungen, Rate-Limits, Datenschutz und
 Kosten prüfen. Die Kontoprüfung wurde bisher nur simuliert getestet.
@@ -190,8 +190,8 @@ und für den eigenen registrierten Charakter in der Drittperson. Das Badge
 bleibt auch dann sichtbar, wenn ein registrierter Spieler inzwischen einen
 anderen Launcher verwendet. Unsichtbare
 Spieler und vom Server versteckte Namensschilder werden nicht zusätzlich
-sichtbar gemacht. Die Bridge benötigt `POLSKALAUNCHER_BADGE_PORT` und
-`POLSKALAUNCHER_BADGE_TOKEN` (32 Byte als Hex); ohne erreichbare Bridge
+sichtbar gemacht. Die Bridge benötigt `ZERO CLIENT_BADGE_PORT` und
+`ZERO CLIENT_BADGE_TOKEN` (32 Byte als Hex); ohne erreichbare Bridge
 erscheint nach Ablauf des 30-sekündigen Caches kein POLSKA-Badge. Bei einem
 Fehler wird Minecraft nach einem Hinweis ohne Spieler-Badges gestartet. Eine
 abgelaufene Verbindung lässt sich durch einen Neustart des Spiels erneuern.
@@ -292,14 +292,14 @@ Zum Erstellen einer eigenständigen Windows-App:
 dotnet publish .\MinecraftClient\MinecraftClient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\MinecraftClient\publish
 ```
 
-Das PolskaLauncher-Logo für die Oberfläche liegt unter
-`Assets\PolskaLauncherLogo.png`; das daraus erstellte Anwendungssymbol liegt
-unter `Assets\PolskaLauncher.ico`.
+Das ZERO CLIENT-Logo für die Oberfläche liegt unter
+`Assets\ZERO CLIENTLogo.png`; das daraus erstellte Anwendungssymbol liegt
+unter `Assets\ZERO CLIENT.ico`.
 
 ## Automatische Launcher-Updates
 
 Ab Version 1.0.2 prüft die eigenständige Einzeldatei beim Start die neuesten
-stabilen Releases von `FourJvst/PolskaLauncher` auf GitHub. Eine neuere Version
+stabilen Releases von `FourJvst/ZERO CLIENT` auf GitHub. Eine neuere Version
 wird automatisch heruntergeladen und beim nächsten Launcher-Start installiert.
 Während des Downloads zeigt ein Fenster den Fortschritt an. Der Launcher muss
 bis zum Abschluss geöffnet bleiben, da der Download beim Schließen abgebrochen
@@ -335,7 +335,7 @@ steuern vorhandene Launcher-Funktionen; weitere Module sind gekennzeichnete
 Beispiele und ändern derzeit keine Spielmechanik.
 
 Unter „Cosmetics“ lassen sich clientseitige Tanz-Emotes (`Dance`, `Wave`) und
-ein violettes PolskaLauncher-Cape auswählen. Die Auswahl wird pro Instanz
+ein violettes ZERO CLIENT-Cape auswählen. Die Auswahl wird pro Instanz
 gespeichert. Emotes und Cape werden nur lokal im eigenen Minecraft-Client
 dargestellt; sie werden nicht an andere Spieler übertragen.
 
@@ -365,7 +365,7 @@ Für jedes neue Release:
    beispielsweise `1.0.3`.
 2. Den eigenständigen Einzeldatei-Build wie oben erstellen.
 3. Ein öffentliches, stabiles GitHub-Release mit passendem Tag erstellen,
-   beispielsweise `v1.0.3`, und genau eine Datei `PolskaLauncher.exe` anhängen.
+   beispielsweise `v1.0.3`, und genau eine Datei `ZERO CLIENT.exe` anhängen.
    Die Dateiversion der EXE muss zum Tag passen; die Datei darf höchstens
    512 MiB groß sein.
 

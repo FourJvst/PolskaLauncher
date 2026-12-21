@@ -24,7 +24,7 @@ public final class ServerPresence {
 
     static {
         if (PORT != null && TOKEN != null) {
-            Thread worker = new Thread(ServerPresence::run, "PolskaLauncher-Serverstatus");
+            Thread worker = new Thread(ServerPresence::run, "ZERO CLIENT-Serverstatus");
             worker.setDaemon(true);
             worker.start();
         }
@@ -48,7 +48,7 @@ public final class ServerPresence {
             port = Integer.parseInt(PORT);
             if (port < 1 || port > 65535) throw new NumberFormatException("Port außerhalb des gültigen Bereichs");
         } catch (NumberFormatException exception) {
-            System.err.println("[PolskaLauncher] Ungültiger Port für den Serverstatus: " + exception.getMessage());
+            System.err.println("[ZERO CLIENT] Ungültiger Port für den Serverstatus: " + exception.getMessage());
             return;
         }
 
@@ -81,7 +81,7 @@ public final class ServerPresence {
                 }
             } catch (IOException | GeneralSecurityException | IllegalArgumentException exception) {
                 if (!reported) {
-                    System.err.println("[PolskaLauncher] Serverstatus-Verbindung unterbrochen: " + exception.getMessage());
+                    System.err.println("[ZERO CLIENT] Serverstatus-Verbindung unterbrochen: " + exception.getMessage());
                     reported = true;
                 }
                 try {

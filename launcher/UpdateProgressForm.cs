@@ -9,7 +9,7 @@ internal sealed class UpdateProgressForm : Form
 
     public UpdateProgressForm()
     {
-        Text = "PolskaLauncher · Update";
+        Text = "ZERO CLIENT · Update";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;

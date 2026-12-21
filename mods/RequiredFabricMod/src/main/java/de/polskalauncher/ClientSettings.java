@@ -59,7 +59,7 @@ public final class ClientSettings {
         } catch (IOException | IllegalArgumentException exception) {
             error = "Einstellungen konnten nicht geladen werden: " + exception.getMessage();
             loadFailed = true;
-            LOGGER.error("PolskaLauncher-Einstellungen konnten nicht geladen werden", exception);
+            LOGGER.error("ZERO CLIENT-Einstellungen konnten nicht geladen werden", exception);
         }
     }
 
@@ -87,14 +87,14 @@ public final class ClientSettings {
             Files.createDirectories(file.getParent());
             temporary = Files.createTempFile(file.getParent(), "polskalauncher-client-", ".tmp");
             try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                properties.store(writer, "PolskaLauncher client settings");
+                properties.store(writer, "ZERO CLIENT client settings");
             }
             Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
             error = null;
             return true;
         } catch (IOException exception) {
             error = "Speichern fehlgeschlagen: " + exception.getMessage();
-            LOGGER.error("PolskaLauncher-Einstellungen konnten nicht gespeichert werden", exception);
+            LOGGER.error("ZERO CLIENT-Einstellungen konnten nicht gespeichert werden", exception);
             return false;
         } finally {
             if (temporary != null) {

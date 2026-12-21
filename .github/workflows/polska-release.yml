@@ -1,4 +1,4 @@
-name: PolskaLauncher automatic release
+name: ZERO CLIENT automatic release
 
 on:
   push:
@@ -135,8 +135,8 @@ jobs:
       - name: Verify launcher file
         shell: pwsh
         run: |
-          $exe = "launcher/publish-polska-$env:VERSION-final/PolskaLauncher.exe"
-          if (-not (Test-Path $exe)) { throw "PolskaLauncher.exe was not built" }
+          $exe = "launcher/publish-polska-$env:VERSION-final/ZERO CLIENT.exe"
+          if (-not (Test-Path $exe)) { throw "ZERO CLIENT.exe was not built" }
           $version = (Get-Item $exe).VersionInfo.FileVersion
           if ($version -notlike "$env:VERSION*") { throw "Unexpected EXE version: $version" }
           (Get-FileHash $exe -Algorithm SHA256).Hash | Out-File "launcher/publish-polska-$env:VERSION-final/SHA256.txt"
@@ -148,10 +148,10 @@ jobs:
         run: |
           $folder = "launcher/publish-polska-$env:VERSION-final"
           gh release create "$env:TAG" `
-            "$folder/PolskaLauncher.exe" `
+            "$folder/ZERO CLIENT.exe" `
             "$folder/SHA256.txt" `
             --repo "${{ github.repository }}" `
-            --title "PolskaLauncher $env:TAG" `
+            --title "ZERO CLIENT $env:TAG" `
             --generate-notes
 
       - name: Send Discord release update
@@ -166,17 +166,17 @@ jobs:
 
           $releaseUrl = "https://github.com/${{ github.repository }}/releases/tag/$env:TAG"
           $payload = @{
-            username = "PolskaLauncher Updates"
+            username = "ZERO CLIENT Updates"
             embeds = @(
               @{
-                title = "PolskaLauncher $env:TAG"
+                title = "ZERO CLIENT $env:TAG"
                 url = $releaseUrl
-                description = "Eine neue PolskaLauncher-Version wurde veröffentlicht."
+                description = "Eine neue ZERO CLIENT-Version wurde veröffentlicht."
                 color = 9442303
                 fields = @(
                   @{ name = "Version"; value = "``$env:TAG``"; inline = $true }
                 )
-                footer = @{ text = "PolskaLauncher" }
+                footer = @{ text = "ZERO CLIENT" }
               }
             )
           } | ConvertTo-Json -Depth 8

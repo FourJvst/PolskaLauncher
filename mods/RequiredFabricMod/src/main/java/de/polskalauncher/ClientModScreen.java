@@ -20,7 +20,7 @@ public final class ClientModScreen extends Screen {
     private final String originalNametag = settings.nametag;
 
     public ClientModScreen(Screen parent) {
-        super(Component.literal("PolskaLauncher - Client-Mods"));
+        super(Component.literal("ZERO CLIENT - Client-Mods"));
         this.parent = parent;
     }
 
