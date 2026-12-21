@@ -2,6 +2,18 @@
 
 Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
 
+## Neue ZERO CLIENT Features
+
+- ZERO CLIENT-Branding in Launcher-Oberfläche, Fenstername, Statusmeldungen und Assets.
+- Individueller Launcher-Hintergrund mit dem bereitgestellten ZERO CLIENT Artwork.
+- Automatische Windows-Startup-Option sowie Vollbild-/Normalmodus.
+- Minecraft-Freundes- und Chat-Oberfläche mit Avataren, Status und Serverinformationen.
+- Mod-, Profil-, Skin- und Modrinth-Verwaltung mit bestehenden Launcher-Funktionen.
+- Clientseitige Cosmetics, Emotes und Cape-Unterstützung für Minecraft 26.3.
+- Screenshot-Funktion mit Kopieren-in-Zwischenablage-Ablauf.
+- Automatische semantische Versionsbestimmung und GitHub-Release-Erstellung.
+- Discord-Release-Benachrichtigungen über GitHub Actions.
+
 ## Discord-Update-Benachrichtigungen
 
 GitHub veröffentlicht in `.github/workflows/discord-release.yml` eine Discord-Nachricht,
