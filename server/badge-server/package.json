@@ -1,0 +1,14 @@
+{
+  "name": "polska-badge-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PostgreSQL-backed Minecraft badge and presence service",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "^8.13.3"
+  }
+}

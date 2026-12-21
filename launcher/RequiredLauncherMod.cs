@@ -1,0 +1,156 @@
+using System.Security.Cryptography;
+
+namespace MinecraftClient;
+
+internal static class RequiredLauncherMod
+{
+    public const string FileName = "polskalauncher-required.jar";
+    private static readonly IReadOnlyDictionary<ModLoader, string> Resources = new Dictionary<ModLoader, string>
+    {
+        [ModLoader.Fabric] = "MinecraftClient.RequiredFabricMod.polskalauncher-required.jar",
+        [ModLoader.Forge] = "MinecraftClient.RequiredForgeMod.polskalauncher-required.jar",
+        [ModLoader.NeoForge] = "MinecraftClient.RequiredNeoForgeMod.polskalauncher-required.jar"
+    };
+    private const string LegacyPlaceholderHash = "FCFCCF8E2B258D2F88224F28056EC51C97319B660406D8F88EA72D6BB48AFC7D";
+    private const string PreviousBadgeHash = "61ED8F218130551C31BCCC2FB896F761846A7B189E8AA8C640A6E3E26C24FD12";
+    private const string PreviousEagleHash = "87C82603B13CB8BB6DB031C59AD4C9AE02F8A107B04120160F4943EAD1328DEF";
+    private const string PreviousResourcesHash = "EC69731BFCF07BCD0AFEA592106762A5A08CDF583D271454B47F0CC0E56AD426";
+    private const string PreviousWorkingEagleHash = "9DBA3F287F29F3989FEB3DE857A4CB728D2F8D640FD1903DF76C05EE21A55F11";
+    private const string PreviousRequiredModHash = "B7D14205D0754743C0A8D759E58E953AFF11A99D0848F8BBA405C01641A54DE1";
+    private static readonly IReadOnlySet<string> PreviousLoaderHashes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "7FD986F89BF1051133CB3675317A7A1BA97DD3F336153533A5822E1A23372AD3",
+        "35FB1E95FF4106E37A9B9230DBB59D55C87D7C9EF218CA66D59311286EEA22AD",
+        "08D1F0B85EEDFAB5486AAD22C33FC9BBB6065B207F8310A9C99C08EA0E0D40FF",
+        "FE039AF7870AD78679271162B748F6B8B65527C0EF6FF9C36385768930E7FDE8",
+        "F6728569EA9D92C63EDEB076DC4756E26924A809497B25488045BF7D0BDAECCA",
+        "986E53D5E60E1CBFFEB26DE6F5EE3A7772A3325C3BE3F27FA4EB6CB77B8698ED",
+        "44FE9B33218800B7449B4240E0FB68E0DD5D0C6BF0B78872598D44E6C43734B3",
+        "00FEB7FD5CC430CD20AAD2204F5BE9770983E395D1C56157DC3F44EFE1D2E72E",
+        "958A46613EBF6E9FFD8B26798179CF69924907635FB3658DC85DFE9D6A2533AE",
+        "35311CC04C95FF93495DD339FA6818CE5E378E9A7EC2B334F2F1E7F64F3C59FC",
+        "090FC5225FB0B8E2111A15F28154530A8A6536BA57175F7E065E6B96927F96BB",
+        "D045628B53174F96B174D0FEBF8BC0818CB283FB27A4D7D44D443BA339283EE1",
+        "9011E49CC5B482518E2724B15E87CA0F625540D98A0E9C8CC8476ECAEAA558AA",
+        "07575BA47F820535C02BFB349C480A2E65E15694082A1D0FBAB1A854A53B1F2D",
+        "BEA542EAE7480EEE759C395DA2FD4C07824A1DEFC04DB366B02C02F25EEAC07F",
+        "7385FC0D18D902BAC7FAFAAFFCE50EA68C07A51F5D16297C03BE06DF4A7A636C",
+        "B9C6A4CEBD55043B0006557F0EEDBA02FF9A0DBBB124839A048D9DDA7F267428",
+        "C979668180195BB05907093004C309D0ACA51DBDFF7A1BDE243DF9B16F3E31FF",
+        "EF47013D25313AA2F047997E84AA3819E4BA43BEA3E5F95E55CE1A3F72471978",
+        "19069EEBEF8CE507C0F22B26BC068EA59C12A29FF06331AB6D6C6176149323C3",
+        "B0E96A1F1B4F518D39DD8B78135B4166834407749B0BF19FB308EFEC538C7327",
+        "584CAADD0C50F59C716305DDB6EB8AF9273694ADC618B0F3311FB78DBA3CF13D",
+        "0B7C5323B32E920DA0C0966F77079E60EC148F5B19EEBE919ACB654FDBBD49B7",
+        "FE71FD355E038B9DE1EFDE8B3824A0EE6EE15B01162665259C9D46EE8735AB55",
+        "5A62A075ACDAB3D76A8ED2B7B7BF3C8CC83B9192DC05EB2D68FA37197AB8D39A",
+        "276F900B5EF9CF662D16849156C04B95B2E222A6AB75D5053326C0BCA582C7B2",
+        "142297FCF945882AC6AE608D0D88CE0210EA7976669B8B40EFFFF67B4C27ED7E",
+        "B5F1E12BCD4151191A275B21360C134B81E81BAAD9A3737977042B059EFA62E5",
+        "6E25E1B9E4F263ACE1211CF420FBF33337BF1A97C2A9691A171B7235E9D052F1",
+        "CA0D65F319C0CF728FE6170C57E3A973FF9E825A9D55A45036EB5215DE87C4F4",
+        "36ED2A1CF3871B18214C448BE6D3C694D78755F81890AF5E0F82807EE025B8E9",
+        "A3F83A8598819381189B2B1A30ABEE3DE7CB7D4DB92A47B0B984D0084AF8B84C",
+        "D0BAAFB58A1CEBCBB4A9415C76FB72305155702CE739E6B194DE995E53035AC6",
+        "FEF6C9D420730AB495790DC7E832F24955A820C769DBBBDACDE95B1E431D87BF",
+        "4C728C8757971B26EB03810FA1C8F2EF40A99BCB853CA2E3EBB79F9AA80DE601",
+        "309CC29F20A7D92B40148A66589E6A83050661F85B7FE1EA75A5FD76F8305AB3",
+        "9A6099CDD9ED62A8F44DBB00D3EA84566EBBC5FACC3530B4307409B0D6DE6A7C",
+        "4064E411A06F24FE75C3D540910CB21FBE6B4FE0BB980893540B323091D62B73",
+        "9671436E642A9642569A2B43D0188DFD8A155682E84C30C88E3073ECAB62AF6E",
+        "0EB15B88C9584FB1F66F397F07EC8B51E101E65C3C9385C17972177003E52C8D",
+        "3414F601D3834B034F66DC4C159D8F313285F330D0E8619321E886C6C8B9F3FB",
+        "D960261376B4460B34F316C8C27DEFC68FDE213273630DE89AF7E230E28B227B",
+        "65AE001B0CB4DA5960B94CF5D723DA1C73A1EB2DA7E3FEA70CCAD0C24B07EB6C",
+        "118B0480E728D2F926784505FDD952F1F5061499DC3A953B990309710DFFC82E",
+        "00B20517C1A07E72549BB10FD170391C3705871565B1B08555F529F815732FB3",
+        "A1A734AB726EC3F4628325C1ADC65361FD5698C64176DDC1970DDC9B0A2F07BB",
+        "4295BBD4D5173A8451A02DB4381CE09360BC3D8CAE3C02BCF80BB503DB5F4EA0",
+        "2DF0521613F86F66B4F2BEDF446C76D306E03C2425F13F1C70353AC99BE8DCFB",
+        "E07AD43EF01753128EE75A07BCC8168A4FCDD7A08508A0236E7A675553D891C5",
+        "8A319EEE898749212989C465D2A8877DF84BBA27C5E33AC8C843D87F007CF157",
+        "7198E1C887496F1E09CB85CA9309C86FD17D1A3692205B73F11EC80F3BD6EF65",
+        "5229976FFB222AB94F924AC9000483BA704AA891A54E86EA1E03B061E66FAD0A",
+        "ABF462623A9E24A8FED30228E62D000941B820122FD6FB551E7E5117140F0316",
+        "6F4291B592889DBB1931E06B99FA1C92B85DE1773EB0656BE9E3673AC0D4D414",
+        "FCC42466C650D41C32EB802A5F55710557B58774023AE9CD3863D2DDF3424E87",
+        "43816E62F32BDB52DAB4DAA2F20503EBBBE980EB2F7B9FA0B45D92976D8C41B3",
+        "F3B96BA7AAD86531A5EF253991D1BA92AA87EEA8AD145B08C3B37B6C7ABC236F",
+        "405573F6BCC4D270027F0EE6450380866C2932814261E3D61D1B9DE8F1094296",
+        "D4EB27E8331DDD2AA0002015323DD663FF863F84CBCB5D34868E1D1CAF07DF6D",
+        "6087F0A4EC8B46D7430507858DFA87610B2905C2DBF493D5F0219EE5172986A2"
+    };
+
+    public static bool AppliesTo(LauncherProfile profile) =>
+        profile.MinecraftVersion == "26.3" && Resources.ContainsKey(profile.Loader);
+
+    public static void EnsureInstalled(LauncherProfile profile, string modsDirectory)
+    {
+        if (!AppliesTo(profile))
+        {
+            return;
+        }
+
+        byte[] expected = ReadResource(Resources[profile.Loader]);
+        byte[] expectedHash = SHA256.HashData(expected);
+        Directory.CreateDirectory(modsDirectory);
+        string path = Path.Combine(modsDirectory, FileName);
+        if (File.Exists(path + ".disabled"))
+            throw new InvalidDataException(
+                $"Die benötigte Mod „{FileName}“ ist deaktiviert. Bitte aktiviere sie vor dem Spielstart und prüfe auf doppelte Dateien.");
+        bool replacePlaceholder = false;
+        if (File.Exists(path))
+        {
+            using var current = File.OpenRead(path);
+            byte[] existingHash = SHA256.HashData(current);
+            if (existingHash.AsSpan().SequenceEqual(expectedHash))
+            {
+                return;
+            }
+
+            string existingHashText = Convert.ToHexString(existingHash);
+            bool knownBundledVersion = Resources.Values.Any(name =>
+                SHA256.HashData(ReadResource(name)).AsSpan().SequenceEqual(existingHash));
+            if (!knownBundledVersion && !PreviousLoaderHashes.Contains(existingHashText) &&
+                existingHashText != LegacyPlaceholderHash &&
+                existingHashText != PreviousBadgeHash &&
+                existingHashText != PreviousEagleHash &&
+                existingHashText != PreviousResourcesHash &&
+                existingHashText != PreviousWorkingEagleHash &&
+                existingHashText != PreviousRequiredModHash)
+            {
+                throw new InvalidDataException(
+                    $"Die Datei „{FileName}“ stimmt nicht mit der benötigten Launcher-Mod überein. " +
+                    "Bitte prüfe die Datei im Mods-Ordner und entferne oder verschiebe sie vor dem Start.");
+            }
+
+            replacePlaceholder = true;
+        }
+
+        string temporaryPath = Path.Combine(modsDirectory, $".polskalauncher-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var file = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                file.Write(expected);
+            }
+            File.Move(temporaryPath, path, replacePlaceholder);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+    }
+
+    private static byte[] ReadResource(string resourceName)
+    {
+        using Stream resource = typeof(RequiredLauncherMod).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException("Die erforderliche PolskaLauncher-Mod fehlt im Launcher.");
+        using var buffer = new MemoryStream();
+        resource.CopyTo(buffer);
+        return buffer.ToArray();
+    }
+}

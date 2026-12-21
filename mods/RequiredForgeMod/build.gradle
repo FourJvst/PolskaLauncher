@@ -1,0 +1,38 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '7.0.17'
+}
+
+group = 'de.polskalauncher'
+version = '0.9.0'
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+sourceSets.main {
+    java.srcDirs = ['src/main/java', '../RequiredFabricMod/src/main/java']
+    resources {
+        srcDirs = ['src/main/resources', '../RequiredFabricMod/src/main/resources']
+        exclude 'fabric.mod.json'
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency('net.minecraftforge:forge:26.3-66.1.12')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-proc:none')
+}
+
+jar {
+    archiveFileName = 'polskalauncher-required-forge.jar'
+    manifest.attributes('MixinConfigs': 'polskalauncher.mixins.json')
+}

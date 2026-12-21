@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>PolskaLauncher</AssemblyName>
+    <AssemblyTitle>PolskaLauncher</AssemblyTitle>
+    <Product>PolskaLauncher</Product>
+    <Version>1.0.29</Version>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationIcon>Assets\PolskaLauncher.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\PolskaLauncherLogo.png">
+      <LogicalName>MinecraftClient.Assets.PolskaLauncherLogo.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../mods/RequiredFabricMod/build/libs/polskalauncher-required.jar">
+      <LogicalName>MinecraftClient.RequiredFabricMod.polskalauncher-required.jar</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../mods/RequiredForgeMod/build/libs/polskalauncher-required-forge.jar">
+      <LogicalName>MinecraftClient.RequiredForgeMod.polskalauncher-required.jar</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../mods/RequiredNeoForgeMod/build/libs/polskalauncher-required-neoforge.jar">
+      <LogicalName>MinecraftClient.RequiredNeoForgeMod.polskalauncher-required.jar</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CmlLib.Core" Version="4.1.0" />
+    <PackageReference Include="CmlLib.Core.Auth.Microsoft" Version="3.5.2" />
+    <PackageReference Include="CmlLib.Core.Installer.Forge" Version="2.0.0" />
+  </ItemGroup>
+</Project>

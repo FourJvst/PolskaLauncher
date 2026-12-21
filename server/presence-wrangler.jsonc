@@ -1,0 +1,27 @@
+{
+  "name": "polskalauncher-presence",
+  "main": "presence-worker.js",
+  "compatibility_date": "2026-11-01",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PRESENCE",
+        "class_name": "Presence"
+      },
+      {
+        "name": "MY_DURABLE_OBJECT",
+        "class_name": "MyDurableObject"
+      }
+    ]
+  },
+  "exports": {
+    "Presence": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "MyDurableObject": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  }
+}

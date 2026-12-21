@@ -1,0 +1,145 @@
+package de.polskalauncher;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+
+public final class ChatService {
+    private static final URI SERVICE = URI.create("https://polska-badge-server.onrender.com/");
+    private static final URI JOIN = URI.create("https://sessionserver.mojang.com/session/minecraft/join");
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(15)).build();
+    private static ChatService instance;
+
+    private String uuid;
+    private String token;
+
+    private ChatService() {}
+
+    public static synchronized ChatService get() {
+        if (instance == null) instance = new ChatService();
+        return instance;
+    }
+
+    public synchronized Snapshot snapshot(long since) throws IOException, InterruptedException {
+        ensureRegistered();
+        heartbeat();
+        JsonObject friends = post("friends/list", Map.of("uuid", uuid, "token", token));
+        JsonObject poll = post("chat/poll", Map.of("uuid", uuid, "token", token, "since", since));
+        return new Snapshot(readFriends(friends.getAsJsonArray("friends")),
+                readFriends(friends.getAsJsonArray("requests")),
+                readMessages(poll.getAsJsonArray("messages")));
+    }
+
+    public synchronized void request(String username) throws IOException, InterruptedException {
+        ensureRegistered();
+        post("friends/request", Map.of("uuid", uuid, "token", token, "username", username));
+    }
+
+    public synchronized void accept(String requester) throws IOException, InterruptedException {
+        ensureRegistered();
+        post("friends/accept", Map.of("uuid", uuid, "token", token, "requester", requester));
+    }
+
+    public synchronized void reject(String requester) throws IOException, InterruptedException {
+        ensureRegistered();
+        post("friends/reject", Map.of("uuid", uuid, "token", token, "requester", requester));
+    }
+
+    public synchronized void remove(String friend) throws IOException, InterruptedException {
+        ensureRegistered();
+        post("friends/remove", Map.of("uuid", uuid, "token", token, "friend", friend));
+    }
+
+    public synchronized void send(String recipient, String text) throws IOException, InterruptedException {
+        ensureRegistered();
+        post("chat/send", Map.of("uuid", uuid, "token", token, "recipient", recipient, "text", text));
+    }
+
+    private void ensureRegistered() throws IOException, InterruptedException {
+        if (uuid != null && token != null) return;
+        var user = Minecraft.getInstance().getUser();
+        String username = user.getName();
+        String profile = user.getProfileId().toString().replace("-", "");
+        String accessToken = user.getAccessToken();
+        JsonObject challenge = post("challenge", Map.of("username", username));
+        String ticket = challenge.get("ticket").getAsString();
+        String serverId = challenge.get("serverId").getAsString();
+        JsonObject join = new JsonObject();
+        join.addProperty("accessToken", accessToken);
+        join.addProperty("selectedProfile", profile);
+        join.addProperty("serverId", serverId);
+        HttpResponse<String> joined = HTTP.send(HttpRequest.newBuilder(JOIN)
+                        .timeout(Duration.ofSeconds(30))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(join.toString())).build(),
+                HttpResponse.BodyHandlers.ofString());
+        if (joined.statusCode() != 204)
+            throw new IOException("Minecraft-Anmeldung konnte nicht bestätigt werden.");
+        JsonObject verified = post("verify", Map.of("ticket", ticket));
+        uuid = verified.get("uuid").getAsString();
+        token = verified.get("token").getAsString();
+    }
+
+    private void heartbeat() throws IOException, InterruptedException {
+        var client = Minecraft.getInstance();
+        var server = client.getCurrentServer();
+        String serverName = server == null ? null :
+                server.name == null || server.name.isBlank() ? server.ip : server.name;
+        Map<String, Object> body = new HashMap<>();
+        body.put("uuid", uuid);
+        body.put("token", token);
+        if (serverName != null) body.put("server", serverName);
+        post("heartbeat", body);
+    }
+
+    private JsonObject post(String path, Map<String, ?> body) throws IOException, InterruptedException {
+        JsonObject json = new JsonObject();
+        body.forEach((key, value) -> json.addProperty(key, value.toString()));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(SERVICE + path))
+                .timeout(Duration.ofSeconds(90))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.toString())).build();
+        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300)
+            throw new IOException("Chat-Dienst antwortete mit HTTP " + response.statusCode());
+        return JsonParser.parseString(response.body()).getAsJsonObject();
+    }
+
+    private static List<Friend> readFriends(JsonArray array) {
+        List<Friend> result = new ArrayList<>();
+        if (array == null) return result;
+        for (var element : array) {
+            JsonObject item = element.getAsJsonObject();
+            result.add(new Friend(item.get("uuid").getAsString(), item.get("username").getAsString(),
+                    item.has("online") && item.get("online").getAsBoolean()));
+        }
+        return result;
+    }
+
+    private static List<Message> readMessages(JsonArray array) {
+        List<Message> result = new ArrayList<>();
+        if (array == null) return result;
+        for (var element : array) {
+            JsonObject item = element.getAsJsonObject();
+            result.add(new Message(item.get("id").getAsLong(), item.get("sender").getAsString(),
+                    item.get("recipient").getAsString(), item.get("text").getAsString()));
+        }
+        return result;
+    }
+
+    public record Friend(String uuid, String username, boolean online) {}
+    public record Message(long id, String sender, String recipient, String text) {}
+    public record Snapshot(List<Friend> friends, List<Friend> requests, List<Message> messages) {}
+}

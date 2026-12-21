@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "de.polskalauncher.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["AvatarRendererMixin", "MinecraftClientMixin", "PauseScreenMixin", "CameraMixin",
+    "ScreenshotClipboardMixin", "ScreenshotClickMixin", "PlayerModelMixin",
+    "GameRendererMixin", "HudMixin", "LevelRendererMixin", "ChatComponentMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

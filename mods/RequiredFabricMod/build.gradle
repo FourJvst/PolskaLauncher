@@ -1,0 +1,51 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
+}
+
+version = '0.9.0'
+group = 'de.polskalauncher'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:26.3'
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+    include 'net.fabricmc.fabric-api:fabric-api-base:2.1.1+83db0abb5d'
+    include 'net.fabricmc.fabric-api:fabric-resource-loader-v1:3.1.3+67333dbc5d'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.compilerArgs.add('-proc:none')
+}
+
+jar {
+    archiveFileName = 'polskalauncher-required.jar'
+}
+
+tasks.register('verifyFourModsConfig', JavaExec) {
+    group = 'verification'
+    description = 'Runs FourMods configuration and screenshot pixel-copy checks.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'de.polskalauncher.FourModsConfigTest'
+}
+
+tasks.register('verifyRegisteredPlayers', JavaExec) {
+    group = 'verification'
+    description = 'Runs registered-player badge checks.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'de.polskalauncher.RegisteredPlayersTest'
+}
+
+tasks.register('verifyBadgeAppearance', JavaExec) {
+    group = 'verification'
+    description = 'Runs badge appearance checks.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'de.polskalauncher.mixin.BadgeAppearanceTest'
+}

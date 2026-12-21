@@ -1,0 +1,35 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+group = 'de.polskalauncher'
+version = '0.9.0'
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+sourceSets.main {
+    java.srcDirs = ['src/main/java', '../RequiredFabricMod/src/main/java']
+    resources {
+        srcDirs = ['src/main/resources', '../RequiredFabricMod/src/main/resources']
+        exclude 'fabric.mod.json'
+    }
+}
+
+neoForge {
+    version = '26.3.0.119'
+    mods {
+        polskalauncher_required {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-proc:none')
+}
+
+jar {
+    archiveFileName = 'polskalauncher-required-neoforge.jar'
+}

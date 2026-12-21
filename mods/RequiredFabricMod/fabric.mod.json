@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "polskalauncher_required",
+  "version": "0.1.0",
+  "name": "PolskaLauncher Vorbereitung",
+  "description": "Vorbereitung fuer eine spaetere PolskaLauncher-Integration. Die Spielererkennung ist noch nicht implementiert.",
+  "environment": "client",
+  "depends": {
+    "fabricloader": "*",
+    "minecraft": "26.3"
+  }
+}

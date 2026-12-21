@@ -3,7 +3,7 @@
 PolskaLauncher ist ein moderner Windows-Desktop-Launcher für Minecraft Java
 Edition auf Basis von CmlLib.Core.
 
-Die Spielansicht bietet eine dunkle Navigation mit smaragdgrünen Akzenten,
+Die Spielansicht bietet eine dunkle Navigation mit leuchtend grünen Akzenten,
 eine gestaltete Startfläche und Schnellzugriffe auf Profile, Mods und Skins. Das aktive Profil wird mit
 Minecraft-Version und Mod-Loader angezeigt. Während der Spielvorbereitung
 animiert sich die Startschaltfläche; der Laufbalken zeigt Aktivität, keinen
@@ -43,15 +43,26 @@ Startknopf und Skinmodell bleiben dabei in einer gut bedienbaren Größe.
   beziehungsweise das Spiel nicht gestartet.
   Modrinth-Metadaten können nicht alle Versionsanforderungen und Konflikte
   zwischen Mods garantieren.
-- Command Keys, UCUtils, ihre jeweils benötigten Abhängigkeiten sowie die
+- Für Fabric-Profile mit Minecraft 26.3 werden ModMenu Badges Lib, Mod Menu und
+  benötigte Abhängigkeiten ebenfalls beim Erstellen oder nächsten Start
+  automatisch installiert. Ist keine passende stabile Version verfügbar, wird
+  das Erstellen beziehungsweise der Start mit einem Hinweis abgebrochen.
+  Andere Loader und Versionen bleiben davon unberührt.
+- Command Keys, UCUtils, ModMenu Badges Lib, ihre jeweils benötigten Abhängigkeiten sowie die
   für Minecraft 26.3 mit Fabric, Forge oder NeoForge erforderliche Launcher-Mod
   sind als Pflicht-Mods geschützt.
   Manuell deaktivierte Pflicht-Mods müssen vor dem Start wieder aktiviert
   werden; sie werden nicht doppelt installiert.
-- Für Minecraft 26.3 mit Fabric, Forge oder NeoForge gibt es im Escape-Menü
-  „Client-Mods“. Dort lassen sich Zoom (Taste C halten), Hurtcam, FPS-Anzeige,
-  ein farbwechselnder Blockrand und ein persönlicher Nametag ein- und ausschalten.
+- Für Minecraft 26.3 mit Fabric, Forge oder NeoForge öffnet `F8` das FourMods-Menü;
+  im Pause-Menü gibt es ebenfalls einen FourMods-Button. Zoom (Taste C halten)
+  und FPS Display steuern die vorhandenen Launcher-Funktionen. Unter
+  „Settings → Advanced client options“ sind weiterhin Zoom, Smooth Chat,
+  Hurtcam, FPS-Anzeige, ein farbwechselnder Blockrand und ein persönlicher
+  Nametag einstellbar.
   Hurtcam und Blockrand sind zunächst aus, Zoom und FPS-Anzeige an.
+  Der Zoom fährt sanft hinein und heraus; neue Chatnachrichten werden sanft
+  eingeblendet. Smooth Chat ist zunächst an und kann im Modmenü ausgeschaltet werden.
+  Im Fabric-Modmenü zeigt die Launcher-Mod zusätzlich das Badge „Mein Badge“.
   Der Nametag ist nur lokal am eigenen Charakter in der Drittperson sichtbar;
   andere Spieler sehen ihn nicht. Der Adler 🦅 wird unterstützt, weitere Emojis
   hängen von den verfügbaren Minecraft-Schriftarten ab. Änderungen werden über
@@ -128,33 +139,100 @@ Der Produktname und die Verknüpfung heißen PolskaLauncher. Der bisherige
 Profil- und Instanzordner bleibt absichtlich unverändert, damit vorhandene
 Profile und Spielstände erhalten bleiben.
 
-## Präsenzdienst (in Entwicklung)
+## Spieler-Badges (in Entwicklung)
 
-`presence-worker.js` und `presence-wrangler.jsonc` enthalten einen noch nicht
-im Launcher verwendeten Cloudflare-Präsenzdienst. Er prüft Minecraft-Konten
-über den Mojang-Sessionserver; der Minecraft-Zugriffstoken wird nicht an den
-Worker gesendet. Ein Konto-Nachweis bestätigt nicht, dass tatsächlich ein
-unveränderter PolskaLauncher verwendet wird.
+Der Launcher verwendet den unter `https://polska-badge-server.onrender.com/`
+erreichbaren Render-Dienst. Ältere Launcher-Versionen nutzen weiterhin den
+Cloudflare-Dienst unter `https://polskalauncher-presence.fourjusttwitch.workers.dev/`.
+Für den geplanten Umzug muss der Betreiber den aktuellen `presence-worker.js`
+mit dem `PRESENCE`-Durable-Object-Binding aus `presence-wrangler.jsonc` selbst
+veröffentlichen; lokale Änderungen werden nicht automatisch veröffentlicht.
 
-Die Launcher-Anbindung und die automatische Erkennung fehlen noch. Der Dienst
-wurde bei Cloudflare bereitgestellt, aber die Kontoprüfung nur mit einem
-simulierten Mojang-Server getestet. Vor öffentlichem Betrieb sind
-insbesondere Zugriffsbeschränkung, Rate-Limits, Datenschutz und Kosten zu
-prüfen.
+Beim Start eines unterstützten Profils prüft der Dienst das Minecraft-Konto über
+den Mojang-Sessionserver und speichert dessen UUID dauerhaft als registriert.
+Der Minecraft-Zugriffstoken wird ausschließlich an Mojang, nicht an den Worker
+übermittelt. Für Badge-Abfragen übermittelt der Launcher die UUIDs sichtbarer
+Spieler an den Badge-Dienst. Die Registrierung erfolgt automatisch; eine Löschung
+wird nicht per Launcher angeboten und muss derzeit vom Betreiber vorgenommen
+werden. Der Konto-Nachweis bestätigt
+nicht, dass tatsächlich ein unveränderter PolskaLauncher verwendet wird.
+Der Betreiber muss Nutzer über diese Datenverarbeitung informieren und vor
+öffentlichem Betrieb Zugriffsbeschränkungen, Rate-Limits, Datenschutz und
+Kosten prüfen. Die Kontoprüfung wurde bisher nur simuliert getestet.
+Die Mojang-Kontoprüfung kann einen gleichzeitig stattfindenden Serverbeitritt
+desselben Kontos stören.
+Der lokale Worker-Test benötigt Node.js und läuft mit
+`node presence-worker.test.mjs` im Verzeichnis `MinecraftClient`.
 
 Für Fabric-, Forge- und NeoForge-Profile mit Minecraft 26.3 installiert der
 Launcher beim Start die passende verpflichtende `polskalauncher-required.jar`
 erneut, falls sie fehlt. Vanilla bleibt unverändert. Die
-aktuelle Entwicklungsversion der Mod bereitet eine lokale Anzeige beim
-eigenen Charakter in der Drittperson vor, erkennt aber keine anderen
-Launcher-Nutzer. Sie zeigt einen Adler und den Schriftzug POLSKA in kleinerer
-Schrift. Die lokale Anzeige wurde in einer Einzelspielerwelt bestätigt.
-In den Einstellungen kann für den nächsten 26.3-Start mit Mod-Loader stattdessen
-`PolskaAdmin` ausgewählt werden. Dieser Schalter ist frei wählbar, nur lokal
-sichtbar und verleiht oder prüft keine Adminrechte. Eine überprüfte
-Admin-Anzeige ist noch nicht verfügbar. Andere Profile bleiben unverändert.
+Mod zeigt lokal einen Adler und den Schriftzug POLSKA für durch die lokale
+Launcher-Bridge als registriert bestätigte Spieler mit sichtbarem Namensschild
+und für den eigenen registrierten Charakter in der Drittperson. Das Badge
+bleibt auch dann sichtbar, wenn ein registrierter Spieler inzwischen einen
+anderen Launcher verwendet. Unsichtbare
+Spieler und vom Server versteckte Namensschilder werden nicht zusätzlich
+sichtbar gemacht. Die Bridge benötigt `POLSKALAUNCHER_BADGE_PORT` und
+`POLSKALAUNCHER_BADGE_TOKEN` (32 Byte als Hex); ohne erreichbare Bridge
+erscheint nach Ablauf des 30-sekündigen Caches kein POLSKA-Badge. Bei einem
+Fehler wird Minecraft nach einem Hinweis ohne Spieler-Badges gestartet. Eine
+abgelaufene Verbindung lässt sich durch einen Neustart des Spiels erneuern.
+Über „Einstellungen → Badge-Code einlösen“ kann das angemeldete
+Minecraft-Konto zusätzlich das vergrößerte dunkelblaue Farbverlauf-`UNC`- oder
+`PolskaAdmin`-Badge erhalten.
+Pro registriertem Spieler wird nur ein Badge angezeigt: ohne eingelösten Code
+`POLSKA`, mit UNC-Code `UNC` und mit Admin-Code `PolskaAdmin`. Falls beide
+Sondercodes eingelöst wurden, hat `PolskaAdmin` Vorrang.
+Minecraft muss dafür geschlossen sein. Die Zuordnung wird dauerhaft beim Dienst
+gespeichert und ist für Launcher-Nutzer mit dieser Version sichtbar. Der Code
+wird nicht lokal gespeichert. Das `PolskaAdmin`-Badge verleiht keine Rechte;
+ein modifizierter Client kann die Anzeige selbst verändern. Bereits veröffentlichte
+ältere Launcher können weiterhin ihren rein lokalen Admin-Schriftzug anzeigen,
+übermitteln ihn jedoch nicht an andere Spieler. Andere Profile bleiben unverändert.
 Eine abweichende Datei mit demselben Namen wird nicht überschrieben; der Start
 wird stattdessen mit einem Hinweis abgebrochen.
+
+Für die Code-Einlösung muss der Betreiber vorab zwei unterschiedliche,
+zufällige Codes mit jeweils 32–128 Zeichen aus Buchstaben, Ziffern, `-` oder
+`_` als Render-Secrets `UNC_BADGE_CODE` und `ADMIN_BADGE_CODE` setzen.
+Keine Codes in Quelltext, Chat, Screenshots oder Versionsverwaltung einfügen.
+Wer einen Code kennt, kann das zugehörige Badge ebenfalls einlösen. Der Dienst
+begrenzt Einlöseversuche pro Minecraft-Konto, ersetzt aber keine zusätzlichen
+zusätzliche Zugriffsbeschränkungen des Dienstes.
+
+### Umzug des Badge-Dienstes
+
+Für den geplanten Umzug nach Render/Supabase enthält der Worker einen
+standardmäßig deaktivierten Migrationsexport und `badge-migrate.mjs` das
+Übertragungswerkzeug. Die Quelle bleibt unverändert, solange der Betreiber den
+angepassten Worker nicht selbst veröffentlicht und kein eigenes, zufälliges
+`MIGRATION_SECRET` als Cloudflare-Secret eingerichtet hat. Dieses Geheimnis
+muss sich von beiden Badge-Codes unterscheiden und darf niemals im Chat oder
+Quelltext stehen.
+
+Der Export pausiert die Registrierung und Code-Einlösung während der
+Übertragung; bestehende Daten werden nicht gelöscht. Beim Fehlschlag versucht
+das Werkzeug, die Quelle wieder freizugeben. Nach erfolgreicher Übertragung
+bleibt die Registrierung in der alten Quelle gesperrt. Ältere Launcher benötigen
+daher ein Update, um den neuen Dienst zu nutzen. Mit dem Argument `--check`
+lassen sich Quelle, Ziel und Schlüssel vor der Übertragung prüfen, ohne Daten
+zu übertragen oder die Quelle zu sperren.
+
+Das neue Backend befindet sich in `badge-server`. Es benötigt `DATABASE_URL`,
+`UNC_BADGE_CODE`, `ADMIN_BADGE_CODE` und während der Migration das separate
+`MIGRATION_SECRET` als Umgebungsgeheimnisse. Die Datenbankverbindung muss TLS
+mit Zertifikatsprüfung unterstützen; für Supabase ist das CA-Zertifikat aus
+den Datenbankeinstellungen als `DATABASE_CA_CERT` zu hinterlegen. Die Tabellen
+liegen im nicht für die Data API freizugebenden Schema `polska_badges`; dessen
+Zugriffsrechte und RLS müssen vor der Nutzung live geprüft werden. Der Import
+ist additiv und löscht keine vorhandenen Zuordnungen. Nach einem unterbrochenen
+Umzug kann der Betreiber die
+Quelle mit `node badge-migrate.mjs https://NAME.onrender.com --unfreeze` und
+dem weiterhin gesetzten `MIGRATION_SECRET` wieder freigeben. Dieses Geheimnis
+nach Abschluss auf beiden Diensten entfernen. Der neue Dienst und seine
+Datenbankverbindung wurden mit synthetischen Testdaten und einem echten
+Minecraft-Konto geprüft; ein Mehrspieler-Test steht noch aus.
 
 Vor dem .NET-Build müssen die drei Mod-Pakete erstellt werden. Hierfür werden
 Java 25 und Gradle-Abhängigkeiten benötigt:
@@ -194,9 +272,87 @@ dotnet run --project .\MinecraftClient\MinecraftClient.csproj
 Zum Erstellen einer eigenständigen Windows-App:
 
 ```powershell
-dotnet publish .\MinecraftClient\MinecraftClient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract -o .\MinecraftClient\publish
+dotnet publish .\MinecraftClient\MinecraftClient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\MinecraftClient\publish
 ```
 
 Das PolskaLauncher-Logo für die Oberfläche liegt unter
 `Assets\PolskaLauncherLogo.png`; das daraus erstellte Anwendungssymbol liegt
 unter `Assets\PolskaLauncher.ico`.
+
+## Automatische Launcher-Updates
+
+Ab Version 1.0.2 prüft die eigenständige Einzeldatei beim Start die neuesten
+stabilen Releases von `FourJvst/PolskaLauncher` auf GitHub. Eine neuere Version
+wird automatisch heruntergeladen und beim nächsten Launcher-Start installiert.
+Während des Downloads zeigt ein Fenster den Fortschritt an. Der Launcher muss
+bis zum Abschluss geöffnet bleiben, da der Download beim Schließen abgebrochen
+und beim nächsten Start erneut begonnen wird.
+Der Launcher benötigt dazu Internet und Schreibrechte für seine EXE-Datei.
+Schlägt das Herunterladen oder Ersetzen fehl, bleibt die bisherige Version
+erhalten; eine Meldung erklärt den Fehler. Debug- und andere Builds ohne
+Einzeldatei unterstützen diese Updatefunktion nicht.
+
+Versionen vor 1.0.2 enthalten keinen Updater. Ihre Nutzer müssen die neue EXE
+deshalb einmalig manuell herunterladen und ersetzen.
+
+Die Profile und ihre Spielordner liegen unabhängig von der Launcher-EXE unter
+`%LOCALAPPDATA%\MinecraftClient\Instances`. Beim Launcher-Update werden sie
+nicht ersetzt; dazu gehören auch die Ingame-Einstellungen und Spielstände.
+Die benötigte Launcher-Mod wird bei Bedarf separat aktualisiert.
+
+Unter „Profile“ lässt sich ein ausgewähltes Profil duplizieren oder mit einem
+eigenen PNG-, JPEG- oder BMP-Bild versehen. Die Kopie erhält einen eigenen
+Spielordner einschließlich Einstellungen, Mods, Welten und Profilbild. Vor dem
+Kopieren muss Minecraft für das Profil geschlossen werden. Verknüpfungen im
+Spielordner werden nicht verfolgt; stattdessen wird das Kopieren mit einer
+Meldung abgebrochen.
+
+## FourMods Ingame-Menü
+
+Im Spiel öffnet `F8` das native FourMods-Menü; alternativ gibt es im
+Pause-Menü den Button „FourMods“. Kategorien, Suche, Favoriten, Modul-Schalter,
+Slider, Dropdown-Auswahl und reduzierte Animationen werden pro Minecraft-Instanz
+in `config\fourmods.properties` gespeichert. `ESC` schließt das Menü, und die
+Schaltfläche oben rechts kann es einklappen oder schließen. Zoom und FPS Display
+steuern vorhandene Launcher-Funktionen; weitere Module sind gekennzeichnete
+Beispiele und ändern derzeit keine Spielmechanik.
+
+Unter „Cosmetics“ lassen sich clientseitige Tanz-Emotes (`Dance`, `Wave`) und
+ein violettes PolskaLauncher-Cape auswählen. Die Auswahl wird pro Instanz
+gespeichert. Emotes und Cape werden nur lokal im eigenen Minecraft-Client
+dargestellt; sie werden nicht an andere Spieler übertragen.
+
+Minecraft-Screenshots werden weiterhin wie gewohnt mit F2 im Instanzordner
+gespeichert. Die normale Screenshot-Meldung erhält am Ende den klickbaren
+Text `[Copy]`. Erst nach einem Klick auf `[Copy]` wird das gerade erstellte
+Bild in die Windows-Zwischenablage kopiert; anschließend kannst du es mit
+Strg+V in einem Chat oder Bildbearbeitungsprogramm einfügen.
+
+## Freunde & Privat-Chat
+
+Der Launcher besitzt unter „Freunde“ eine gemeinsame Freundeliste und
+Privatnachrichten. Nach der Microsoft-Anmeldung können Minecraft-Spieler per
+Spielername hinzugefügt, Anfragen angenommen oder abgelehnt und Nachrichten
+mit Freunden ausgetauscht werden. Die Nachrichten werden alle fünf Sekunden
+aktualisiert.
+
+Im Minecraft-Client ist derselbe Chat über den Pause-Menü-Button „Freunde“
+erreichbar. Die Mod verwendet das angemeldete Minecraft-Konto und synchronisiert
+Freunde sowie Nachrichten mit dem Launcher. Die Server-Endpunkte
+`/friends/*` und `/chat/*` sind im Badge-Dienst implementiert und benötigen
+eine veröffentlichte Version des `badge-server`-Dienstes.
+
+Für jedes neue Release:
+
+1. `<Version>` in `MinecraftClient.csproj` auf die neue Version setzen,
+   beispielsweise `1.0.3`.
+2. Den eigenständigen Einzeldatei-Build wie oben erstellen.
+3. Ein öffentliches, stabiles GitHub-Release mit passendem Tag erstellen,
+   beispielsweise `v1.0.3`, und genau eine Datei `PolskaLauncher.exe` anhängen.
+   Die Dateiversion der EXE muss zum Tag passen; die Datei darf höchstens
+   512 MiB groß sein.
+
+Der Launcher prüft den von GitHub bereitgestellten SHA-256-Digest und die
+Dateiversion vor der Installation. Der Digest ist keine unabhängige digitale
+Herausgeber-Signatur: Wer das GitHub-Release-Konto kontrolliert, kann auch
+eine manipulierte Version samt passendem Digest veröffentlichen.
