@@ -6,7 +6,7 @@
     <AssemblyName>PolskaLauncher</AssemblyName>
     <AssemblyTitle>PolskaLauncher</AssemblyTitle>
     <Product>PolskaLauncher</Product>
-    <Version>1.0.30</Version>
+    <Version>1.0.31</Version>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
