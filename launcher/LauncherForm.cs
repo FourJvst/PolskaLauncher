@@ -534,12 +534,13 @@ internal sealed class LauncherForm : Form
         }, 0, 1);
         heroText.Controls.Add(new Label
         {
-            Text = "MINECRAFT",
+            Text = "POLSKALAUNCHER",
             Dock = DockStyle.Fill,
             ForeColor = Color.White,
             Font = new Font("Segoe UI Black", 44, FontStyle.Bold),
             AutoEllipsis = true,
-            TextAlign = ContentAlignment.MiddleLeft
+            TextAlign = ContentAlignment.MiddleLeft,
+            UseCompatibleTextRendering = false
         }, 0, 2);
         heroText.Controls.Add(new Label
         {
