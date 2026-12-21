@@ -1,4 +1,4 @@
-name: PolskaLauncher release
+name: PolskaLauncher automatic release
 
 on:
   push:
@@ -18,76 +18,105 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Read launcher version
-        shell: pwsh
-        run: |
-          [xml]$project = Get-Content launcher/MinecraftClient.csproj
-          $version = $project.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-          if (-not $version) { throw "Version is missing in launcher/MinecraftClient.csproj" }
-          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "TAG=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-      - name: Check whether release already exists
+      - name: Determine and commit next version
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $ErrorActionPreference = "Stop"
+          [xml]$project = Get-Content launcher/MinecraftClient.csproj
+          $propertyGroups = @($project.Project.PropertyGroup)
+          $propertyGroup = $propertyGroups | Where-Object { $_.Version } | Select-Object -First 1
+          $currentVersion = [string]$propertyGroup.Version
+          if (-not $currentVersion) { throw "Version is missing in launcher/MinecraftClient.csproj" }
+
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
-          $uri = "https://api.github.com/repos/${{ github.repository }}/releases/tags/$env:TAG"
+          $latestUri = "https://api.github.com/repos/${{ github.repository }}/releases/latest"
           try {
-            Invoke-RestMethod -Uri $uri -Headers $headers | Out-Null
-            "RELEASE_EXISTS=true" | Out-File -FilePath $env:GITHUB_ENV -Append
+            $latest = Invoke-RestMethod -Uri $latestUri -Headers $headers
+            $latestTag = [string]$latest.tag_name
           } catch {
-            if ($_.Exception.Response.StatusCode.value__ -eq 404) {
-              "RELEASE_EXISTS=false" | Out-File -FilePath $env:GITHUB_ENV -Append
-            } else {
-              throw
+            $status = $_.Exception.Response.StatusCode.value__
+            if ($status -eq 404) { $latestTag = "" } else { throw }
+          }
+
+          if ($latestTag -match '^v?(\d+)\.(\d+)\.(\d+)$') {
+            $major = [int]$Matches[1]
+            $minor = [int]$Matches[2]
+            $patch = [int]$Matches[3] + 1
+            $nextVersion = "$major.$minor.$patch"
+          } else {
+            $nextVersion = $currentVersion
+          }
+
+          $nextTag = "v$nextVersion"
+          $nextUri = "https://api.github.com/repos/${{ github.repository }}/releases/tags/$nextTag"
+          while ($true) {
+            try {
+              Invoke-RestMethod -Uri $nextUri -Headers $headers | Out-Null
+              $parts = $nextVersion.Split('.')
+              $nextVersion = "$($parts[0]).$($parts[1]).$([int]$parts[2] + 1)"
+              $nextTag = "v$nextVersion"
+              $nextUri = "https://api.github.com/repos/${{ github.repository }}/releases/tags/$nextTag"
+            } catch {
+              $status = $_.Exception.Response.StatusCode.value__
+              if ($status -eq 404) { break } else { throw }
             }
           }
 
-      - name: Report existing release
-        if: env.RELEASE_EXISTS == 'true'
-        shell: pwsh
-        run: |
-          Write-Host "Release $env:TAG existiert bereits und wird übersprungen."
+          $projectPath = Resolve-Path launcher/MinecraftClient.csproj
+          [xml]$project = Get-Content $projectPath
+          $propertyGroup = @($project.Project.PropertyGroup) | Where-Object { $_.Version } | Select-Object -First 1
+          $propertyGroup.Version = $nextVersion
+          $project.Save($projectPath)
+
+          "VERSION=$nextVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "TAG=$nextTag" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add launcher/MinecraftClient.csproj
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Bump launcher version to $nextVersion [skip ci]"
+            if ($LASTEXITCODE -ne 0) { throw "Version commit failed" }
+            git push origin HEAD:main
+            if ($LASTEXITCODE -ne 0) { throw "Version commit push failed" }
+          }
 
       - name: Set up Java
-        if: env.RELEASE_EXISTS != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Set up .NET
-        if: env.RELEASE_EXISTS != 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
       - name: Build Fabric mod
-        if: env.RELEASE_EXISTS != 'true'
         shell: pwsh
         working-directory: mods/RequiredFabricMod
         run: |
-          if (Test-Path gradlew.bat) { .\gradlew.bat assemble --no-daemon } else { .\gradlew assemble --no-daemon }
+          .\gradlew.bat assemble --no-daemon
 
       - name: Build Forge mod
-        if: env.RELEASE_EXISTS != 'true'
         shell: pwsh
         working-directory: mods/RequiredFabricMod
         run: |
           .\gradlew.bat -p ..\RequiredForgeMod assemble --no-daemon
 
       - name: Build NeoForge mod
-        if: env.RELEASE_EXISTS != 'true'
         shell: pwsh
         working-directory: mods/RequiredFabricMod
         run: |
           .\gradlew.bat -p ..\RequiredNeoForgeMod assemble --no-daemon
 
       - name: Publish launcher
-        if: env.RELEASE_EXISTS != 'true'
         shell: pwsh
         working-directory: launcher
         run: |
@@ -97,10 +126,13 @@ jobs:
             --self-contained true `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:Version=$env:VERSION `
+            -p:AssemblyVersion=$env:VERSION.0 `
+            -p:FileVersion=$env:VERSION.0 `
+            -p:InformationalVersion=$env:VERSION `
             -o publish-polska-$env:VERSION-final
 
       - name: Verify launcher file
-        if: env.RELEASE_EXISTS != 'true'
         shell: pwsh
         run: |
           $exe = "launcher/publish-polska-$env:VERSION-final/PolskaLauncher.exe"
@@ -110,7 +142,6 @@ jobs:
           (Get-FileHash $exe -Algorithm SHA256).Hash | Out-File "launcher/publish-polska-$env:VERSION-final/SHA256.txt"
 
       - name: Create GitHub release
-        if: env.RELEASE_EXISTS != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -124,7 +155,6 @@ jobs:
             --generate-notes
 
       - name: Send Discord release update
-        if: env.RELEASE_EXISTS != 'true'
         shell: pwsh
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
