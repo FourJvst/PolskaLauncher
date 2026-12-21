@@ -2600,7 +2600,7 @@ internal sealed class LauncherForm : Form
                 new MLaunchOption
                 {
                     Session = _session,
-                    MaximumRamMb = 4096
+                    MaximumRamMb = profile.MaximumRamMb > 0 ? profile.MaximumRamMb : 4096
                 });
             if (RequiredLauncherMod.AppliesTo(profile))
             {
@@ -3213,11 +3213,17 @@ internal sealed class LauncherForm : Form
         }
 
         string loader = profile.Loader.ToString();
-        string versionDetails = $"Minecraft {profile.MinecraftVersion}  ·  {loader}";
+        string versionDetails = $"Minecraft {profile.MinecraftVersion}  ·  {loader}  ·  {GetRamLabel(profile.MaximumRamMb)}";
         _profileName.Text = profile.Name;
         _activeProfileDetails.Text = versionDetails;
         _modsProfileLabel.Text = $"Aktives Profil: {profile.Name}  ·  {profile.MinecraftVersion}  ·  {loader}";
         _profileList.Invalidate();
+    }
+
+    private static string GetRamLabel(int maximumRamMb)
+    {
+        int ram = maximumRamMb > 0 ? maximumRamMb : 4096;
+        return ram % 1024 == 0 ? $"{ram / 1024} GB RAM" : $"{ram / 1024d:0.#} GB RAM";
     }
 
     private void RefreshModsList()

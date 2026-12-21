@@ -15,6 +15,7 @@ internal sealed class LauncherProfile
     public string MinecraftVersion { get; set; } = "";
     public ModLoader Loader { get; set; }
     public bool ForgeRedirectAcknowledged { get; set; }
+    public int MaximumRamMb { get; set; } = 4096;
 
     public override string ToString() => Name;
 }

@@ -5,6 +5,7 @@ internal sealed class ProfileDialog : Form
     private readonly TextBox _nameInput = new();
     private readonly ComboBox _versionInput = new();
     private readonly ComboBox _loaderInput = new();
+    private readonly ComboBox _ramInput = new();
 
     public ProfileDialog(IReadOnlyList<string> versions)
     {
@@ -14,7 +15,7 @@ internal sealed class ProfileDialog : Form
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = false;
-        ClientSize = new Size(480, 370);
+        ClientSize = new Size(480, 430);
         BackColor = Color.FromArgb(5, 5, 10);
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 10);
@@ -51,14 +52,23 @@ internal sealed class ProfileDialog : Form
         _loaderInput.BackColor = Color.FromArgb(18, 16, 28);
         _loaderInput.ForeColor = Color.White;
 
+        _ramInput.DropDownStyle = ComboBoxStyle.DropDownList;
+        _ramInput.Items.AddRange(["2 GB", "3 GB", "4 GB", "6 GB", "8 GB", "10 GB", "12 GB", "16 GB"]);
+        _ramInput.SelectedItem = "4 GB";
+        _ramInput.Dock = DockStyle.Fill;
+        _ramInput.BackColor = Color.FromArgb(18, 16, 28);
+        _ramInput.ForeColor = Color.White;
+
         var fields = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6,
+            RowCount = 8,
             Padding = new Padding(28, 8, 28, 14)
         };
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+        fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
         fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
@@ -71,6 +81,8 @@ internal sealed class ProfileDialog : Form
         fields.Controls.Add(_versionInput, 0, 3);
         fields.Controls.Add(FieldLabel("Mod-Loader"), 0, 4);
         fields.Controls.Add(_loaderInput, 0, 5);
+        fields.Controls.Add(FieldLabel("RAM für diese Instanz"), 0, 6);
+        fields.Controls.Add(_ramInput, 0, 7);
 
         var createButton = new Button
         {
@@ -123,9 +135,24 @@ internal sealed class ProfileDialog : Form
         {
             Name = _nameInput.Text.Trim(),
             MinecraftVersion = version,
-            Loader = loader
+            Loader = loader,
+            MaximumRamMb = ParseRamMb(_ramInput.SelectedItem as string)
         };
     }
+
+    private static int ParseRamMb(string? selection) =>
+        selection switch
+        {
+            "2 GB" => 2048,
+            "3 GB" => 3072,
+            "4 GB" => 4096,
+            "6 GB" => 6144,
+            "8 GB" => 8192,
+            "10 GB" => 10240,
+            "12 GB" => 12288,
+            "16 GB" => 16384,
+            _ => 4096
+        };
 
     private static Label FieldLabel(string text) => new()
     {

@@ -4,6 +4,8 @@ Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
 
 ## Neue ZERO CLIENT Features
 
+- RAM-Auswahl pro Profil/Instanz mit einem empfohlenen Standard von 4 GB.
+
 - ZERO CLIENT-Branding in Launcher-Oberfläche, Fenstername, Statusmeldungen und Assets.
 - Individueller Launcher-Hintergrund mit dem bereitgestellten ZERO CLIENT Artwork.
 - Automatische Windows-Startup-Option sowie Vollbild-/Normalmodus.
