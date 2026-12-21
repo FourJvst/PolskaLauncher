@@ -8,16 +8,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Screenshot;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = Screenshot.class, remap = false)
 public abstract class ScreenshotClipboardMixin {
-    public static final Identifier COPY_ACTION =
-            Identifier.fromNamespaceAndPath("polskalauncher", "copy_screenshot");
-
     @Redirect(
             method = "takeScreenshot(Lcom/mojang/blaze3d/pipeline/RenderTarget;ILjava/util/function/Consumer;)V",
             at = @At(value = "INVOKE",
@@ -39,7 +35,8 @@ public abstract class ScreenshotClipboardMixin {
             Consumer<Component> callback, Object message) {
         Component copy = Component.literal(" [Copy]")
                 .withStyle(style -> style.withColor(ChatFormatting.AQUA)
-                        .withClickEvent(new ClickEvent.Custom(COPY_ACTION, Optional.empty())));
+                        .withClickEvent(new ClickEvent.Custom(
+                                ScreenshotClipboard.COPY_ACTION, Optional.empty())));
         callback.accept(((Component) message).copy().append(copy));
     }
 }

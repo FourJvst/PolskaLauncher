@@ -1,13 +1,16 @@
 package de.polskalauncher;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import de.polskalauncher.mixin.ScreenshotClipboardMixin;
 import java.awt.image.BufferedImage;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 public final class FourModsConfigTest {
     public static void main(String[] args) throws Exception {
         verifyScreenshotPixelCopy();
+        verifyScreenshotMixinStaticFields();
         Path root = Files.createTempDirectory("fourmods-test-");
         try {
             check(FourModsConfig.CATEGORIES.equals(
@@ -68,6 +71,13 @@ public final class FourModsConfigTest {
             check(copied.getRGB(0, 0) == 0xFF123456, "screenshot pixel color is preserved");
             check(copied.getRGB(1, 0) == 0xFFABCDEF, "screenshot pixel channel order is preserved");
         }
+    }
+
+    private static void verifyScreenshotMixinStaticFields() {
+        for (var field : ScreenshotClipboardMixin.class.getDeclaredFields())
+            if (Modifier.isStatic(field.getModifiers()))
+                check(Modifier.isPrivate(field.getModifiers()),
+                        "screenshot mixin static fields must be private");
     }
 
     private static void check(boolean condition, String message) {

@@ -12,10 +12,13 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 
 public final class ScreenshotClipboard {
     private static final Logger LOGGER = LogUtils.getLogger();
+    public static final Identifier COPY_ACTION =
+            Identifier.fromNamespaceAndPath("polskalauncher", "copy_screenshot");
     private static final ExecutorService CLIPBOARD_WORKER = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "FourMods-Screenshot-Clipboard");
         thread.setDaemon(true);

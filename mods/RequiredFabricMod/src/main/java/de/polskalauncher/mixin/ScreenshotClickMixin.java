@@ -17,7 +17,7 @@ public abstract class ScreenshotClickMixin {
     private static void polska$copyScreenshot(ClickEvent event, Minecraft minecraft,
                                               Screen screen, CallbackInfo callback) {
         if (event instanceof ClickEvent.Custom custom &&
-                ScreenshotClipboardMixin.COPY_ACTION.equals(custom.id())) {
+                ScreenshotClipboard.COPY_ACTION.equals(custom.id())) {
             boolean copied = ScreenshotClipboard.copyLatest();
             if (copied)
                 minecraft.gui.hud.getChat().addClientSystemMessage(
