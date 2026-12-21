@@ -112,3 +112,36 @@ jobs:
             --repo "${{ github.repository }}" `
             --title "PolskaLauncher $env:TAG" `
             --generate-notes
+
+      - name: Send Discord release update
+        if: env.RELEASE_EXISTS != 'true'
+        shell: pwsh
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if (-not $env:DISCORD_WEBHOOK_URL) {
+            Write-Warning "DISCORD_WEBHOOK_URL is not configured."
+            exit 0
+          }
+
+          $releaseUrl = "https://github.com/${{ github.repository }}/releases/tag/$env:TAG"
+          $payload = @{
+            username = "PolskaLauncher Updates"
+            embeds = @(
+              @{
+                title = "PolskaLauncher $env:TAG"
+                url = $releaseUrl
+                description = "Eine neue PolskaLauncher-Version wurde veröffentlicht."
+                color = 9442303
+                fields = @(
+                  @{ name = "Version"; value = "``$env:TAG``"; inline = $true }
+                )
+                footer = @{ text = "PolskaLauncher" }
+              }
+            )
+          } | ConvertTo-Json -Depth 8
+
+          Invoke-RestMethod -Uri $env:DISCORD_WEBHOOK_URL `
+            -Method Post `
+            -ContentType "application/json" `
+            -Body ([System.Text.Encoding]::UTF8.GetBytes($payload))
