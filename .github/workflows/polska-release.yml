@@ -169,7 +169,7 @@ jobs:
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
           $releases = @(Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases?per_page=10" -Headers $headers)
           $previousRelease = $releases | Where-Object { $_.tag_name -ne $env:TAG } | Select-Object -First 1
-          $changeLines = @()
+          $relevantChanges = @()
           if ($previousRelease) {
             try {
               $comparison = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/compare/$($previousRelease.tag_name)...$env:TAG" -Headers $headers
@@ -177,22 +177,27 @@ jobs:
             } catch {
               $commits = @(Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits?per_page=12" -Headers $headers)
             }
-            foreach ($change in @($commits | Select-Object -First 12)) {
-              $message = ([string]$change.commit.message).Split([Environment]::NewLine)[0].Trim()
-              $author = if ($change.author.login) { $change.author.login } elseif ($change.commit.author.name) { $change.commit.author.name } else { "Unbekannt" }
-              $sha = ([string]$change.sha).Substring(0, [Math]::Min(7, ([string]$change.sha).Length))
-              if ($message) { $changeLines += "• `$sha` $message — $author" }
-            }
           } else {
             $commits = @(Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits?per_page=12" -Headers $headers)
-            foreach ($change in $commits) {
-              $message = ([string]$change.commit.message).Split([Environment]::NewLine)[0].Trim()
-              $author = if ($change.author.login) { $change.author.login } elseif ($change.commit.author.name) { $change.commit.author.name } else { "Unbekannt" }
-              $sha = ([string]$change.sha).Substring(0, [Math]::Min(7, ([string]$change.sha).Length))
-              if ($message) { $changeLines += "• `$sha` $message — $author" }
-            }
           }
-          if ($changeLines.Count -eq 0) { $changeLines = @("• Keine Commit-Änderungen gefunden.") }
+          foreach ($change in $commits) {
+            $message = ([string]$change.commit.message).Split([Environment]::NewLine)[0].Trim()
+            $author = [string]$change.author.login
+            if (-not $message -or $author -eq "github-actions[bot]" -or
+                $message -match '\[skip ci\]|^Bump launcher version\b|^Trigger Discord\b|^docs?:\s') {
+              continue
+            }
+            $relevantChanges += $change
+          }
+
+          $changeLines = @()
+          foreach ($change in @($relevantChanges | Sort-Object { [DateTime]$_.commit.author.date } -Descending | Select-Object -First 3 | Sort-Object { [DateTime]$_.commit.author.date })) {
+            $message = ([string]$change.commit.message).Split([Environment]::NewLine)[0].Trim()
+            $message = $message -replace '^(feat|feature|fix|perf|refactor)(\([^)]*\))?:\s*', ''
+            if ($message.Length -gt 100) { $message = $message.Substring(0, 97).TrimEnd() + "..." }
+            if ($message) { $changeLines += "• $message" }
+          }
+          if ($changeLines.Count -eq 0) { $changeLines = @("• Verbesserungen und Fehlerbehebungen.") }
           $changesText = ($changeLines -join "`n")
 
           $payload = @{
@@ -201,8 +206,7 @@ jobs:
               @{
                 title = "ZERO CLIENT $env:TAG"
                 url = $releaseUrl
-                description = "Eine neue ZERO CLIENT-Version wurde veröffentlicht.`n`n**Enthaltene Änderungen**`n" +
-                  $changesText.Substring(0, [Math]::Min(1800, $changesText.Length))
+                description = "Eine neue ZERO CLIENT-Version wurde veröffentlicht.`n`n**Highlights**`n" + $changesText
                 color = 9442303
                 fields = @(
                   @{ name = "Version"; value = "``$env:TAG``"; inline = $true }
