@@ -211,7 +211,7 @@ jobs:
                 fields = @(
                   @{ name = "Version"; value = "``$env:TAG``"; inline = $true }
                 )
-                footer = @{ text = "ZERO CLIENT" }
+                footer = @{ text = "FourJvst" }
               }
             )
           } | ConvertTo-Json -Depth 8
