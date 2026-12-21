@@ -206,12 +206,13 @@ jobs:
               @{
                 title = "ZERO CLIENT $env:TAG"
                 url = $releaseUrl
+                author = @{ name = "FourJvst"; url = "https://github.com/FourJvst" }
                 description = "Eine neue ZERO CLIENT-Version wurde veröffentlicht.`n`n**Highlights**`n" + $changesText
                 color = 9442303
                 fields = @(
                   @{ name = "Version"; value = "``$env:TAG``"; inline = $true }
                 )
-                footer = @{ text = "FourJvst" }
+                footer = @{ text = "ZERO CLIENT" }
               }
             )
           } | ConvertTo-Json -Depth 8

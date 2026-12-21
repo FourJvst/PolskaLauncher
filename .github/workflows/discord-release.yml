@@ -44,9 +44,10 @@ jobs:
                   "title": name,
                   "description": body,
                   "url": url,
+                  "author": {"name": "FourJvst", "url": "https://github.com/FourJvst"},
                   "color": 9442303,
                   "fields": ([{"name": "Version", "value": f"`{tag}`", "inline": True}] if tag else []),
-                  "footer": {"text": "FourJvst"},
+                  "footer": {"text": "ZERO CLIENT"},
               }]
           }
           with open("discord-payload.json", "w", encoding="utf-8") as file:
