@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- Automatic release workflow reads the version property. -->
+    <!-- Automatic release workflow reads the version property for v1.0.30. -->
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <AssemblyName>PolskaLauncher</AssemblyName>
