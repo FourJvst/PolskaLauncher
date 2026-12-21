@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Security.Cryptography;
+using System.Net.Sockets;
 using CmlLib.Core;
 using CmlLib.Core.Auth.Microsoft;
 using CmlLib.Core.Installer.Forge;
@@ -31,6 +32,8 @@ internal sealed class LauncherForm : Form
     private readonly Label _statusLabel = new();
     private readonly Label _modsProfileLabel = new();
     private readonly ListBox _profileList = new();
+    private readonly ListBox _serverList = new();
+    private readonly Label _serverStatus = new();
     private readonly Dictionary<string, Image> _profileIcons = new(StringComparer.Ordinal);
     private readonly HashSet<string> _invalidProfileIcons = new(StringComparer.Ordinal);
     private readonly ListBox _modsList = new();
@@ -110,6 +113,7 @@ internal sealed class LauncherForm : Form
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         _state = _profileStore.Load();
+        _state.FavoriteServers ??= [];
         WindowState = _state.StartFullscreen ? FormWindowState.Maximized : FormWindowState.Normal;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.ResizeRedraw, true);
@@ -265,9 +269,10 @@ internal sealed class LauncherForm : Form
             Location = new Point(65, 54)
         });
 
-        var nav = new Panel { Dock = DockStyle.Top, Height = 324 };
+        var nav = new Panel { Dock = DockStyle.Top, Height = 378 };
         AddNavigationButton(nav, "Home", "play");
         AddNavigationButton(nav, "Spielen", "profiles");
+        AddNavigationButton(nav, "Server", "servers");
         AddNavigationButton(nav, "Mods", "mods");
         AddNavigationButton(nav, "Skins", "skins");
         AddNavigationButton(nav, "Einstellungen", "settings");
@@ -347,7 +352,7 @@ internal sealed class LauncherForm : Form
         header.Controls.Add(search, 1, 0);
 
         var pageHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14) };
-        foreach (var name in new[] { "play", "profiles", "mods", "packs", "skins", "chat", "settings", "info" })
+        foreach (var name in new[] { "play", "profiles", "servers", "mods", "packs", "skins", "chat", "settings", "info" })
         {
             var page = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = CanvasColor };
             _pages.Add(name, page);
@@ -415,6 +420,7 @@ internal sealed class LauncherForm : Form
         {
             "play" => "▶",
             "profiles" => "▣",
+            "servers" => "◎",
             "mods" => "▦",
             "packs" => "◇",
             "skins" => "◉",
@@ -458,6 +464,7 @@ internal sealed class LauncherForm : Form
     {
         BuildPlayPage();
         BuildProfilesPage();
+        BuildServersPage();
         BuildModsPage();
         BuildPacksPage();
         BuildSkinsPage();
@@ -801,10 +808,12 @@ internal sealed class LauncherForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 7,
+            RowCount = 9,
             BackColor = CardColor
         };
         actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
@@ -822,24 +831,240 @@ internal sealed class LauncherForm : Form
         var duplicateButton = new Button { Text = "Profil duplizieren", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
         StyleButton(duplicateButton, false);
         duplicateButton.Click += async (_, _) => await DuplicateSelectedProfileAsync();
+        var exportButton = new Button { Text = "Profil exportieren", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 4, 4) };
+        StyleButton(exportButton, false);
+        exportButton.Click += async (_, _) => await ExportSelectedProfileAsync();
+        var importButton = new Button { Text = "Profil importieren", Dock = DockStyle.Fill, Margin = new Padding(4, 4, 0, 4) };
+        StyleButton(importButton, false);
+        importButton.Click += async (_, _) => await ImportProfileAsync();
+        var packageButtons = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = CardColor
+        };
+        packageButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        packageButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        packageButtons.Controls.Add(exportButton, 0, 0);
+        packageButtons.Controls.Add(importButton, 1, 0);
+        var rollbackButton = new Button { Text = "Rollback-Punkt wählen", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
+        StyleButton(rollbackButton, false);
+        rollbackButton.Click += async (_, _) => await RestoreProfileBackupAsync();
         var iconButton = new Button { Text = "Profilbild auswählen", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
         StyleButton(iconButton, false);
         iconButton.Click += (_, _) => ChooseProfileIcon();
         var actionDescription = new Label
         {
-            Text = "Beim Entfernen bleiben die Spielstände und Dateien auf deinem Computer erhalten.",
+            Text = "Sicherungen enthalten Mods und Einstellungen, aber keine Spielwelten. Exportierte Welten lassen sich optional einschließen.",
             ForeColor = MutedColor,
             Dock = DockStyle.Fill
         };
         actionsLayout.Controls.Add(actionCaption, 0, 0);
         actionsLayout.Controls.Add(addButton, 0, 1);
         actionsLayout.Controls.Add(duplicateButton, 0, 2);
-        actionsLayout.Controls.Add(iconButton, 0, 3);
-        actionsLayout.Controls.Add(deleteButton, 0, 4);
-        actionsLayout.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = CardColor }, 0, 5);
-        actionsLayout.Controls.Add(actionDescription, 0, 6);
+        actionsLayout.Controls.Add(packageButtons, 0, 3);
+        actionsLayout.Controls.Add(rollbackButton, 0, 4);
+        actionsLayout.Controls.Add(iconButton, 0, 5);
+        actionsLayout.Controls.Add(deleteButton, 0, 6);
+        actionsLayout.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = CardColor }, 0, 7);
+        actionsLayout.Controls.Add(actionDescription, 0, 8);
         actionsCard.Controls.Add(actionsLayout);
         columns.Controls.Add(actionsCard, 1, 0);
+    }
+
+    private void BuildServersPage()
+    {
+        var page = _pages["servers"];
+        AddPageHeading(page, "Deine Server", "Speichere Favoriten, prüfe ihren Status und spring direkt ins Spiel.");
+        var card = CreateCard(560);
+        card.Dock = DockStyle.Fill;
+        card.Margin = new Padding(8);
+        card.Padding = new Padding(22);
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 4,
+            BackColor = CardColor
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
+        layout.Controls.Add(CardCaption("SERVER-FAVORITEN", 0, 0), 0, 0);
+        layout.Controls.Add(new Label
+        {
+            Text = "Der Serverstatus ist nur eine Abfrage; zum Beitreten wird Minecraft gestartet.",
+            ForeColor = MutedColor,
+            Dock = DockStyle.Fill
+        }, 0, 1);
+        _serverList.Dock = DockStyle.Fill;
+        _serverList.BackColor = Color.FromArgb(18, 16, 28);
+        _serverList.ForeColor = Color.White;
+        _serverList.BorderStyle = BorderStyle.None;
+        _serverList.IntegralHeight = false;
+        _serverList.SelectedIndexChanged += (_, _) =>
+            _serverStatus.Text = _serverList.SelectedItem is FavoriteServer server
+                ? server.Address
+                : "Füge einen Server hinzu, um loszulegen.";
+        layout.Controls.Add(_serverList, 0, 2);
+
+        var actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(0, 8, 0, 0),
+            BackColor = CardColor
+        };
+        var add = new Button { Text = "＋ Server", Width = 125, Height = 40, Margin = new Padding(0, 0, 8, 0) };
+        StyleButton(add, true);
+        add.Click += (_, _) => AddFavoriteServer();
+        var remove = new Button { Text = "Entfernen", Width = 115, Height = 40, Margin = new Padding(0, 0, 8, 0) };
+        StyleButton(remove, false);
+        remove.Click += (_, _) => RemoveFavoriteServer();
+        var check = new Button { Text = "Status prüfen", Width = 140, Height = 40, Margin = new Padding(0, 0, 8, 0) };
+        StyleButton(check, false);
+        check.Click += async (_, _) => await CheckSelectedServerAsync();
+        var join = new Button { Text = "▶  Jetzt beitreten", Width = 175, Height = 40 };
+        StyleButton(join, true);
+        join.Click += async (_, _) => await JoinSelectedServerAsync();
+        actions.Controls.AddRange([add, remove, check, join]);
+        layout.Controls.Add(actions, 0, 3);
+        card.Controls.Add(layout);
+
+        _serverStatus.Text = "Füge einen Server hinzu, um loszulegen.";
+        _serverStatus.Dock = DockStyle.Bottom;
+        _serverStatus.ForeColor = BlueAccentColor;
+        _serverStatus.AutoEllipsis = true;
+        _serverStatus.Height = 28;
+        page.Controls.Add(card);
+        page.Controls.Add(_serverStatus);
+        RefreshServerList();
+    }
+
+    private void RefreshServerList()
+    {
+        string? selectedAddress = (_serverList.SelectedItem as FavoriteServer)?.Address;
+        _serverList.BeginUpdate();
+        _serverList.Items.Clear();
+        foreach (FavoriteServer server in _state.FavoriteServers)
+        {
+            _serverList.Items.Add(server);
+            if (string.Equals(server.Address, selectedAddress, StringComparison.OrdinalIgnoreCase))
+                _serverList.SelectedItem = server;
+        }
+        _serverList.EndUpdate();
+    }
+
+    private static bool IsValidServerAddress(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return false;
+        try
+        {
+            _ = ServerEndpoint.Parse(address);
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
+    private void AddFavoriteServer()
+    {
+        if (_busy) return;
+        using var dialog = new ServerFavoriteDialog();
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        FavoriteServer server = dialog.CreateFavorite();
+        if (_state.FavoriteServers.Any(existing =>
+                string.Equals(existing.Address, server.Address, StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(this, "Dieser Server ist bereits gespeichert.", "Server vorhanden",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        _state.FavoriteServers.Add(server);
+        try
+        {
+            _profileStore.Save(_state);
+            RefreshServerList();
+            _serverList.SelectedItem = server;
+            SetStatus($"Server „{server.Name}“ gespeichert.");
+        }
+        catch (Exception exception)
+        {
+            _state.FavoriteServers.Remove(server);
+            ShowError("Server konnte nicht gespeichert werden", exception);
+        }
+    }
+
+    private void RemoveFavoriteServer()
+    {
+        if (_busy || _serverList.SelectedItem is not FavoriteServer server) return;
+        if (MessageBox.Show(this, $"„{server.Name}“ aus den Server-Favoriten entfernen?",
+                "Server entfernen", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+
+        int index = _state.FavoriteServers.IndexOf(server);
+        _state.FavoriteServers.Remove(server);
+        try
+        {
+            _profileStore.Save(_state);
+            RefreshServerList();
+            _serverStatus.Text = "Server-Favorit entfernt.";
+            SetStatus($"Server „{server.Name}“ entfernt.");
+        }
+        catch (Exception exception)
+        {
+            _state.FavoriteServers.Insert(Math.Clamp(index, 0, _state.FavoriteServers.Count), server);
+            RefreshServerList();
+            ShowError("Server-Favorit konnte nicht entfernt werden", exception);
+        }
+    }
+
+    private async Task CheckSelectedServerAsync()
+    {
+        if (_busy || _serverList.SelectedItem is not FavoriteServer server) return;
+        SetBusy(true, $"Prüfe {server.Name} …");
+        server.Status = "Prüfe …";
+        _serverList.Invalidate();
+        try
+        {
+            ServerEndpoint endpoint = ServerEndpoint.Parse(server.Address);
+            server.Status = await MinecraftServerPinger.PingAsync(endpoint, _closing.Token);
+            _serverStatus.Text = $"{server.Name}: {server.Status}";
+        }
+        catch (OperationCanceledException) when (_closing.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or SocketException or
+                                           InvalidDataException or System.Text.Json.JsonException or
+                                           TaskCanceledException)
+        {
+            server.Status = "Offline";
+            _serverStatus.Text = $"{server.Name}: Offline ({exception.Message})";
+        }
+        finally
+        {
+            if (!IsDisposed && !Disposing)
+            {
+                _serverList.Invalidate();
+                SetBusy(false);
+            }
+        }
+    }
+
+    private async Task JoinSelectedServerAsync()
+    {
+        if (_serverList.SelectedItem is not FavoriteServer server)
+        {
+            SetStatus("Wähle zuerst einen Server aus.");
+            return;
+        }
+        await LaunchSelectedProfileAsync(server.Address);
     }
 
     private void BuildModsPage()
@@ -911,18 +1136,18 @@ internal sealed class LauncherForm : Form
 
         var addButton = new Button { Text = "Mods importieren", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
         StyleButton(addButton, true);
-        addButton.Click += (_, _) => ImportMods();
+        addButton.Click += async (_, _) => await ImportModsAsync();
 
         _toggleModButton.Dock = DockStyle.Fill;
         _toggleModButton.Margin = new Padding(0, 4, 0, 4);
         StyleButton(_toggleModButton, false);
-        _toggleModButton.Click += (_, _) => ToggleSelectedMod();
+        _toggleModButton.Click += async (_, _) => await ToggleSelectedModAsync();
         _modsList.SelectedIndexChanged += (_, _) => UpdateModToggle();
         UpdateModToggle();
 
         var removeButton = new Button { Text = "Aus Liste entfernen", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
         StyleButton(removeButton, false);
-        removeButton.Click += (_, _) => RemoveSelectedMod();
+        removeButton.Click += async (_, _) => await RemoveSelectedModAsync();
 
         var openFolderButton = new Button { Text = "Mods-Ordner öffnen", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
         StyleButton(openFolderButton, false);
@@ -2379,10 +2604,17 @@ internal sealed class LauncherForm : Form
         try
         {
             _state = _profileStore.Load();
+            _state.FavoriteServers ??= [];
             if (_state.Profiles is null)
             {
                 throw new InvalidDataException("Die Profildatei enthält keine gültige Profilliste.");
             }
+            if (_state.FavoriteServers.Any(server => server is null ||
+                    string.IsNullOrWhiteSpace(server.Name) || server.Name.Length > 40 ||
+                    server.Name.Any(char.IsControl) ||
+                    !IsValidServerAddress(server.Address)))
+                throw new InvalidDataException("Die Profildatei enthält einen ungültigen Server-Favoriten.");
+            RefreshServerList();
 
             try
             {
@@ -2435,6 +2667,7 @@ internal sealed class LauncherForm : Form
                     string.IsNullOrWhiteSpace(profile.Name) ||
                     string.IsNullOrWhiteSpace(profile.MinecraftVersion) ||
                     !Enum.IsDefined(profile.Loader) ||
+                    profile.PlayTimeSeconds < 0 ||
                     !_versions.Contains(profile.MinecraftVersion, StringComparer.OrdinalIgnoreCase)))
             {
                 throw new InvalidDataException("Mindestens ein gespeichertes Profil enthält ungültige Einstellungen.");
@@ -2504,7 +2737,7 @@ internal sealed class LauncherForm : Form
         }
     }
 
-    private async Task LaunchSelectedProfileAsync()
+    private async Task LaunchSelectedProfileAsync(string? serverAddress = null)
     {
         if (_busy)
         {
@@ -2516,6 +2749,27 @@ internal sealed class LauncherForm : Form
         {
             SetStatus("Erstelle zuerst ein Spielprofil.");
             return;
+        }
+        if (_runningGameProfiles.Values.Contains(profile.Id, StringComparer.Ordinal))
+        {
+            MessageBox.Show(this, "Dieses Profil läuft bereits. Schließe Minecraft zuerst.",
+                "Profil läuft", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        ServerEndpoint? joinServer = null;
+        if (serverAddress is not null)
+        {
+            try
+            {
+                joinServer = ServerEndpoint.Parse(serverAddress);
+            }
+            catch (InvalidDataException exception)
+            {
+                MessageBox.Show(this, exception.Message, "Serveradresse ungültig",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
         }
 
         SetBusy(true, $"Bereite {profile.Name} vor …");
@@ -2529,6 +2783,11 @@ internal sealed class LauncherForm : Form
                 return;
             }
             _session ??= await AuthenticateAsyncAndReturnSession();
+            SetStatus($"Erstelle Sicherungspunkt für {profile.Name} …");
+            string? restorePoint = await Task.Run(() =>
+                ProfileBackupStore.CreateRestorePoint(_profileStore, profile), _closing.Token);
+            if (restorePoint is not null)
+                SetStatus($"Sicherungspunkt erstellt. Bereite {profile.Name} vor …");
 
             var profilePath = new MinecraftPath(_profileStore.GetProfileDirectory(profile));
             var launcher = new MinecraftLauncher(profilePath);
@@ -2602,6 +2861,8 @@ internal sealed class LauncherForm : Form
                     Session = _session,
                     MaximumRamMb = profile.MaximumRamMb > 0 ? profile.MaximumRamMb : 4096
                 });
+            if (joinServer is { } endpoint)
+                process.StartInfo.Arguments += endpoint.ToLaunchArguments();
             if (RequiredLauncherMod.AppliesTo(profile))
             {
                 process.StartInfo.UseShellExecute = false;
@@ -2720,13 +2981,14 @@ internal sealed class LauncherForm : Form
                     throw;
                 }
             }
-            _runningGames.Add(gameId, (profile.MinecraftVersion, DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            long gameStarted = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            _runningGames.Add(gameId, (profile.MinecraftVersion, gameStarted));
             _runningGameProfiles.Add(gameId, profile.Id);
             UpdateModToggle();
             if (serverBridge is not null) _serverBridges.Add(gameId, serverBridge);
             if (badgeBridge is not null) _badgeBridges.Add(gameId, badgeBridge);
             UpdateDiscordGame();
-            _ = ObserveGameAsync(process, gameId, consoleCapture);
+            _ = ObserveGameAsync(process, gameId, profile.Id, gameStarted, consoleCapture);
             SetStatus($"{profile.Name} wurde gestartet.");
         }
 
@@ -2743,27 +3005,40 @@ internal sealed class LauncherForm : Form
         }
     }
 
-    private async Task ObserveGameAsync(Process process, Guid gameId, Task? consoleCapture)
+    private async Task ObserveGameAsync(
+        Process process, Guid gameId, string profileId, long startedAt, Task? consoleCapture)
     {
         try
         {
             await process.WaitForExitAsync().ConfigureAwait(false);
+            long elapsedSeconds = Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeSeconds() - startedAt);
+            Exception? playTimeError = null;
+            try
+            {
+                _profileStore.RecordPlayTime(profileId, elapsedSeconds);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or IOException or
+                                               UnauthorizedAccessException or OverflowException or
+                                               System.Text.Json.JsonException)
+            {
+                playTimeError = exception;
+                Trace.TraceError("Spielzeit konnte nicht gespeichert werden: {0}", exception);
+            }
             if (IsHandleCreated && !IsDisposed && !Disposing)
             {
-                BeginInvoke(() =>
+                try
                 {
-                    _runningGames.Remove(gameId);
-                    _runningGameProfiles.Remove(gameId);
-                    UpdateModToggle();
-                    if (_serverBridges.Remove(gameId, out var bridge)) bridge.Dispose();
-                    if (_badgeBridges.Remove(gameId, out var badgeBridge)) badgeBridge.Dispose();
-                    _gameServers.Remove(gameId);
-                    UpdateDiscordGame();
-                });
+                    BeginInvoke(() => CompleteGameSession(gameId, profileId, playTimeError));
+                }
+                catch (InvalidOperationException) when (!IsHandleCreated || IsDisposed || Disposing)
+                {
+                }
             }
             if (consoleCapture is not null) await consoleCapture.ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException)
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or
+                                           UnauthorizedAccessException or OverflowException or
+                                           System.Text.Json.JsonException)
         {
             Trace.TraceError($"Minecraft-Prozessüberwachung: {exception}");
         }
@@ -2771,6 +3046,37 @@ internal sealed class LauncherForm : Form
         {
             process.Dispose();
         }
+    }
+
+    private void CompleteGameSession(Guid gameId, string profileId, Exception? playTimeError)
+    {
+        _runningGames.Remove(gameId);
+        _runningGameProfiles.Remove(gameId);
+        if (playTimeError is not null)
+        {
+            ShowError("Spielzeit konnte nicht gespeichert werden", playTimeError);
+        }
+        else
+        {
+            try
+            {
+                long savedPlayTime = _profileStore.Load().Profiles
+                    .FirstOrDefault(candidate => candidate.Id == profileId)?.PlayTimeSeconds ?? 0;
+                var profile = _state.Profiles.FirstOrDefault(candidate => candidate.Id == profileId);
+                if (profile is not null) profile.PlayTimeSeconds = savedPlayTime;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               InvalidDataException or System.Text.Json.JsonException)
+            {
+                ShowError("Spielzeit konnte nicht geladen werden", exception);
+            }
+        }
+        UpdateModToggle();
+        if (_serverBridges.Remove(gameId, out var bridge)) bridge.Dispose();
+        if (_badgeBridges.Remove(gameId, out var badgeBridge)) badgeBridge.Dispose();
+        _gameServers.Remove(gameId);
+        UpdateDiscordGame();
+        RefreshProfileDetails();
     }
 
     private async Task<CmlLib.Core.Auth.MSession> AuthenticateAsyncAndReturnSession()
@@ -3010,6 +3316,150 @@ internal sealed class LauncherForm : Form
         }
     }
 
+    private async Task ExportSelectedProfileAsync()
+    {
+        if (_busy || _profileList.SelectedItem is not LauncherProfile profile) return;
+        if (_runningGameProfiles.Values.Contains(profile.Id, StringComparer.Ordinal))
+        {
+            MessageBox.Show(this, "Schließe Minecraft für dieses Profil, bevor du es exportierst.",
+                "Profil läuft", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        using var dialog = new SaveFileDialog
+        {
+            Title = "ZERO CLIENT-Profil exportieren",
+            Filter = "ZERO CLIENT-Profil (*.zip)|*.zip",
+            FileName = $"{MakeSafeFileName(profile.Name)}.zip",
+            AddExtension = true,
+            DefaultExt = "zip",
+            OverwritePrompt = true
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        DialogResult worldChoice = MessageBox.Show(this,
+            "Sollen auch deine Spielwelten mit exportiert werden? Ohne Welten ist das Paket kleiner und teilt keine persönlichen Weltdaten.",
+            "Spielwelten exportieren?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2);
+        if (worldChoice == DialogResult.Cancel) return;
+
+        SetBusy(true, $"Exportiere Profil „{profile.Name}“ …");
+        try
+        {
+            string directory = _profileStore.GetProfileDirectory(profile);
+            await Task.Run(() => ProfilePackageStore.Export(
+                profile, directory, dialog.FileName, worldChoice == DialogResult.Yes));
+            SetStatus($"Profilpaket gespeichert: {dialog.FileName}");
+        }
+        catch (Exception exception)
+        {
+            SetStatus("Profil konnte nicht exportiert werden.");
+            ShowError("Profil konnte nicht exportiert werden", exception);
+        }
+        finally
+        {
+            if (!IsDisposed && !Disposing) SetBusy(false);
+        }
+    }
+
+    private async Task ImportProfileAsync()
+    {
+        if (_busy) return;
+        using var dialog = new OpenFileDialog
+        {
+            Title = "ZERO CLIENT-Profil importieren",
+            Filter = "ZERO CLIENT-Profil (*.zip)|*.zip",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        SetBusy(true, "Importiere Profil …");
+        try
+        {
+            LauncherProfile imported = await Task.Run(() =>
+                ProfilePackageStore.Import(dialog.FileName, _state, _profileStore));
+            RefreshProfiles();
+            SetStatus($"Profil „{imported.Name}“ importiert.");
+        }
+        catch (Exception exception)
+        {
+            SetStatus("Profil konnte nicht importiert werden.");
+            ShowError("Profil konnte nicht importiert werden", exception);
+        }
+        finally
+        {
+            if (!IsDisposed && !Disposing) SetBusy(false);
+        }
+    }
+
+    private async Task RestoreProfileBackupAsync()
+    {
+        if (_busy || _profileList.SelectedItem is not LauncherProfile profile) return;
+        if (_runningGameProfiles.Values.Contains(profile.Id, StringComparer.Ordinal))
+        {
+            MessageBox.Show(this, "Beende Minecraft für dieses Profil, bevor du es wiederherstellst.",
+                "Profil läuft", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        IReadOnlyList<string> backups = ProfileBackupStore.List(_profileStore, profile);
+        if (backups.Count == 0)
+        {
+            MessageBox.Show(this, "Für dieses Profil gibt es noch keinen Sicherungspunkt. " +
+                "ZERO CLIENT erstellt automatisch einen, sobald sich Mods oder Einstellungen ändern.",
+                "Keine Sicherungen", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Wiederherstellungspunkt auswählen",
+            InitialDirectory = ProfileBackupStore.GetDirectory(_profileStore, profile),
+            Filter = "ZERO CLIENT-Sicherung (*.zip)|*.zip",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        string selectedBackup = Path.GetFullPath(dialog.FileName);
+        if (!backups.Any(path => string.Equals(Path.GetFullPath(path), selectedBackup,
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(this, "Wähle einen Sicherungspunkt aus dem ZERO CLIENT-Sicherungsordner.",
+                "Sicherung nicht erkannt", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (MessageBox.Show(this,
+                "Mods, Konfigurationen und Ressourcen dieses Profils werden auf den Sicherungsstand zurückgesetzt. " +
+                "Spielwelten bleiben unangetastet. Vor dem Zurücksetzen wird der aktuelle Stand gesichert. Fortfahren?",
+                "Profil zurücksetzen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            return;
+
+        SetBusy(true, $"Stelle Profil „{profile.Name}“ wieder her …");
+        try
+        {
+            await Task.Run(() => ProfileBackupStore.Restore(
+                selectedBackup, _profileStore, _state, profile));
+            RefreshProfiles();
+            SetStatus($"Sicherung für „{profile.Name}“ wiederhergestellt.");
+        }
+        catch (Exception exception)
+        {
+            SetStatus("Profil konnte nicht wiederhergestellt werden.");
+            ShowError("Profil konnte nicht wiederhergestellt werden", exception);
+        }
+        finally
+        {
+            if (!IsDisposed && !Disposing) SetBusy(false);
+        }
+    }
+
+    private static string MakeSafeFileName(string name)
+    {
+        foreach (char invalid in Path.GetInvalidFileNameChars())
+            name = name.Replace(invalid, '_');
+        return string.IsNullOrWhiteSpace(name) ? "ZERO-CLIENT-Profil" : name;
+    }
+
     private void ChooseProfileIcon()
     {
         if (_busy || _profileList.SelectedItem is not LauncherProfile profile) return;
@@ -3213,7 +3663,7 @@ internal sealed class LauncherForm : Form
         }
 
         string loader = profile.Loader.ToString();
-        string versionDetails = $"Minecraft {profile.MinecraftVersion}  ·  {loader}  ·  {GetRamLabel(profile.MaximumRamMb)}";
+        string versionDetails = $"Minecraft {profile.MinecraftVersion}  ·  {loader}  ·  {GetRamLabel(profile.MaximumRamMb)}  ·  {GetPlayTimeLabel(profile.PlayTimeSeconds)}";
         _profileName.Text = profile.Name;
         _activeProfileDetails.Text = versionDetails;
         _modsProfileLabel.Text = $"Aktives Profil: {profile.Name}  ·  {profile.MinecraftVersion}  ·  {loader}";
@@ -3224,6 +3674,15 @@ internal sealed class LauncherForm : Form
     {
         int ram = maximumRamMb > 0 ? maximumRamMb : 4096;
         return ram % 1024 == 0 ? $"{ram / 1024} GB RAM" : $"{ram / 1024d:0.#} GB RAM";
+    }
+
+    private static string GetPlayTimeLabel(long seconds)
+    {
+        long totalMinutes = Math.Max(0, seconds) / 60;
+        long totalHours = totalMinutes / 60;
+        return totalHours > 0
+            ? $"Spielzeit {totalHours} Std. {totalMinutes % 60:00} Min."
+            : $"Spielzeit {totalMinutes} Min.";
     }
 
     private void RefreshModsList()
@@ -3267,7 +3726,7 @@ internal sealed class LauncherForm : Form
         _toggleModButton.Enabled = !_busy && !running && item is not null && (!item.Required || !item.Enabled);
     }
 
-    private void ToggleSelectedMod()
+    private async Task ToggleSelectedModAsync()
     {
         if (_busy)
         {
@@ -3280,13 +3739,14 @@ internal sealed class LauncherForm : Form
             SetStatus("Wähle zuerst eine Mod-Datei aus.");
             return;
         }
-        if (_runningGameProfiles.Values.Contains(profile.Id, StringComparer.Ordinal))
+        if (!EnsureProfileStopped(profile, "eine Mod änderst"))
         {
-            SetStatus("Beende zuerst das laufende Spiel dieses Profils.");
             return;
         }
+        SetBusy(true, $"Sichere Profil „{profile.Name}“ …");
         try
         {
+            if (!await CreateRestorePointBeforeChangesAsync(profile)) return;
             string directory = _profileStore.GetModsDirectory(profile);
             ModManager.SetEnabled(profile, directory, item.FileName, !item.Enabled);
             string newName = item.Enabled ? item.FileName + ".disabled" : item.DisplayName;
@@ -3301,9 +3761,13 @@ internal sealed class LauncherForm : Form
         {
             ShowError("Mod konnte nicht geändert werden", exception);
         }
+        finally
+        {
+            if (!IsDisposed && !Disposing) SetBusy(false);
+        }
     }
 
-    private void ImportMods()
+    private async Task ImportModsAsync()
     {
         if (_busy)
         {
@@ -3317,6 +3781,7 @@ internal sealed class LauncherForm : Form
             SetStatus("Erstelle zuerst ein Profil.");
             return;
         }
+        if (!EnsureProfileStopped(profile, "Mods importierst")) return;
 
         using var dialog = new OpenFileDialog
         {
@@ -3329,8 +3794,10 @@ internal sealed class LauncherForm : Form
             return;
         }
 
+        SetBusy(true, $"Sichere Profil „{profile.Name}“ …");
         try
         {
+            if (!await CreateRestorePointBeforeChangesAsync(profile)) return;
             string modsDirectory = _profileStore.GetModsDirectory(profile);
             Directory.CreateDirectory(modsDirectory);
             var existingMods = ModManager.List(profile, modsDirectory);
@@ -3390,9 +3857,13 @@ internal sealed class LauncherForm : Form
             RefreshModsList();
             ShowError("Mod-Dateien konnten nicht importiert werden", exception);
         }
+        finally
+        {
+            if (!IsDisposed && !Disposing) SetBusy(false);
+        }
     }
 
-    private void RemoveSelectedMod()
+    private async Task RemoveSelectedModAsync()
     {
         if (_busy)
         {
@@ -3406,6 +3877,7 @@ internal sealed class LauncherForm : Form
             SetStatus("Wähle zuerst eine Mod-Datei aus.");
             return;
         }
+        if (!EnsureProfileStopped(profile, "eine Mod entfernst")) return;
 
         if (selected.Required)
         {
@@ -3426,6 +3898,8 @@ internal sealed class LauncherForm : Form
 
         try
         {
+            SetBusy(true, $"Sichere Profil „{profile.Name}“ …");
+            if (!await CreateRestorePointBeforeChangesAsync(profile)) return;
             string directory = _profileStore.GetModsDirectory(profile);
             var current = ModManager.List(profile, directory).FirstOrDefault(item =>
                 string.Equals(item.FileName, selected.FileName, StringComparison.OrdinalIgnoreCase)) ??
@@ -3445,6 +3919,40 @@ internal sealed class LauncherForm : Form
         {
             ShowError("Mod konnte nicht entfernt werden", exception);
         }
+        finally
+        {
+            if (!IsDisposed && !Disposing) SetBusy(false);
+        }
+    }
+
+    private async Task<bool> CreateRestorePointBeforeChangesAsync(LauncherProfile profile)
+    {
+        try
+        {
+            string? path = await Task.Run(
+                () => ProfileBackupStore.CreateRestorePoint(_profileStore, profile), _closing.Token);
+            if (path is not null)
+                SetStatus($"Sicherungspunkt erstellt: {Path.GetFileName(path)}");
+            return true;
+        }
+        catch (OperationCanceledException) when (_closing.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception exception)
+        {
+            SetStatus("Sicherungspunkt konnte nicht erstellt werden.");
+            ShowError("Sicherungspunkt konnte nicht erstellt werden", exception);
+            return false;
+        }
+    }
+
+    private bool EnsureProfileStopped(LauncherProfile profile, string action)
+    {
+        if (!_runningGameProfiles.Values.Contains(profile.Id, StringComparer.Ordinal)) return true;
+        MessageBox.Show(this, $"Schließe Minecraft für dieses Profil, bevor du {action}.",
+            "Profil läuft", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        return false;
     }
 
     private void OpenModsFolder()
@@ -3531,6 +4039,7 @@ internal sealed class LauncherForm : Form
             SetStatus("Erstelle zuerst ein Profil.");
             return;
         }
+        if (!EnsureProfileStopped(profile, "ein Pack installierst")) return;
 
         using var dialog = new ModrinthSearchDialog(profile, type);
         if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedMod is not ModrinthSearchResult selected)
@@ -3572,6 +4081,7 @@ internal sealed class LauncherForm : Form
                 return;
             }
 
+            if (!await CreateRestorePointBeforeChangesAsync(profile)) return;
             SetStatus($"Lade {selected.Title} herunter …");
             await client.InstallArchiveAsync(directory, pack, _closing.Token);
             SetStatus($"Pack für {profile.Name} installiert.");
@@ -3604,6 +4114,7 @@ internal sealed class LauncherForm : Form
                 "Mod-Loader erforderlich", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
+        if (!EnsureProfileStopped(profile, "Mods installierst")) return;
 
         using var dialog = new ModrinthSearchDialog(profile);
         if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedMod is not ModrinthSearchResult selected)
@@ -3668,6 +4179,7 @@ internal sealed class LauncherForm : Form
                 return;
             }
 
+            if (!await CreateRestorePointBeforeChangesAsync(profile)) return;
             await client.InstallPackAsync(modsDirectory, toInstall, new Progress<string>(SetStatus), replaceExisting: false);
             RefreshModsList();
             SetStatus($"Mod für {profile.Name} installiert.");
@@ -3696,6 +4208,7 @@ internal sealed class LauncherForm : Form
             SetStatus("Erstelle zuerst ein Modded-Profil.");
             return;
         }
+        if (!EnsureProfileStopped(profile, "Performance-Mods installierst")) return;
 
         if (profile.Loader == ModLoader.Vanilla)
         {
@@ -3765,6 +4278,7 @@ internal sealed class LauncherForm : Form
                 return;
             }
 
+            if (!await CreateRestorePointBeforeChangesAsync(profile)) return;
             await client.InstallPackAsync(modsDirectory, installPlan, new Progress<string>(SetStatus));
             RefreshModsList();
             SetStatus($"Performance-Preset für {profile.Name} installiert.");
@@ -4181,7 +4695,7 @@ internal sealed class LauncherForm : Form
             Color.White, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         TextRenderer.DrawText(
             e.Graphics,
-            $"{profile.MinecraftVersion}  ·  {profile.Loader}",
+            $"{profile.MinecraftVersion}  ·  {profile.Loader}  ·  {GetPlayTimeLabel(profile.PlayTimeSeconds)}",
             Font,
             new Rectangle(textLeft, e.Bounds.Top + 31, Math.Max(0, e.Bounds.Right - textLeft - 8), 20),
             MutedColor, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);

@@ -16,6 +16,7 @@ internal sealed class LauncherProfile
     public ModLoader Loader { get; set; }
     public bool ForgeRedirectAcknowledged { get; set; }
     public int MaximumRamMb { get; set; } = 4096;
+    public long PlayTimeSeconds { get; set; }
 
     public override string ToString() => Name;
 }
@@ -23,6 +24,7 @@ internal sealed class LauncherProfile
 internal sealed class LauncherState
 {
     public List<LauncherProfile> Profiles { get; set; } = [];
+    public List<FavoriteServer> FavoriteServers { get; set; } = [];
     public string? ActiveProfileId { get; set; }
     public bool ShowGameConsole { get; set; }
     public bool ShowDiscordActivity { get; set; }
@@ -33,43 +35,83 @@ internal sealed class LauncherState
 
 internal sealed class ProfileStore
 {
+    private readonly object _stateLock = new();
     private readonly string _rootDirectory;
     private readonly string _statePath;
 
+    public string RootDirectory => _rootDirectory;
+
     public ProfileStore()
-    {
-        _rootDirectory = Path.Combine(
+        : this(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "MinecraftClient");
+            "MinecraftClient"))
+    {
+    }
+
+    internal ProfileStore(string rootDirectory)
+    {
+        _rootDirectory = Path.GetFullPath(rootDirectory);
         _statePath = Path.Combine(_rootDirectory, "profiles.json");
     }
 
     public LauncherState Load()
     {
-        if (!File.Exists(_statePath))
+        lock (_stateLock)
         {
-            return new LauncherState();
+            if (!File.Exists(_statePath))
+                return new LauncherState();
+
+            var state = System.Text.Json.JsonSerializer.Deserialize<LauncherState>(
+                File.ReadAllText(_statePath),
+                new System.Text.Json.JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+
+            return state ?? throw new InvalidDataException("Die Profildatei ist leer oder ungültig.");
         }
-
-        var state = System.Text.Json.JsonSerializer.Deserialize<LauncherState>(
-            File.ReadAllText(_statePath),
-            new System.Text.Json.JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
-
-        return state ?? throw new InvalidDataException("Die Profildatei ist leer oder ungültig.");
     }
 
     public void Save(LauncherState state)
     {
-        Directory.CreateDirectory(_rootDirectory);
-        string temporaryPath = _statePath + ".tmp";
-        string json = System.Text.Json.JsonSerializer.Serialize(
-            state,
-            new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(temporaryPath, json);
-        File.Move(temporaryPath, _statePath, true);
+        lock (_stateLock)
+        {
+            if (File.Exists(_statePath))
+            {
+                var existing = System.Text.Json.JsonSerializer.Deserialize<LauncherState>(
+                    File.ReadAllText(_statePath));
+                if (existing is not null)
+                {
+                    foreach (var profile in state.Profiles)
+                    {
+                        long savedPlayTime = existing.Profiles.FirstOrDefault(candidate =>
+                            candidate.Id == profile.Id)?.PlayTimeSeconds ?? 0;
+                        profile.PlayTimeSeconds = Math.Max(profile.PlayTimeSeconds, savedPlayTime);
+                    }
+                }
+            }
+
+            Directory.CreateDirectory(_rootDirectory);
+            string temporaryPath = _statePath + ".tmp";
+            string json = System.Text.Json.JsonSerializer.Serialize(
+                state,
+                new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(temporaryPath, json);
+            File.Move(temporaryPath, _statePath, true);
+        }
+    }
+
+    public void RecordPlayTime(string profileId, long elapsedSeconds)
+    {
+        if (elapsedSeconds <= 0) return;
+        lock (_stateLock)
+        {
+            var state = Load();
+            var profile = state.Profiles.FirstOrDefault(candidate => candidate.Id == profileId);
+            if (profile is null) return;
+            profile.PlayTimeSeconds = checked(profile.PlayTimeSeconds + elapsedSeconds);
+            Save(state);
+        }
     }
 
     public string GetProfileDirectory(LauncherProfile profile)

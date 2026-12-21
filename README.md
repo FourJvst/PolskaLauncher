@@ -5,6 +5,10 @@ Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
 ## Neue ZERO CLIENT Features
 
 - RAM-Auswahl pro Profil/Instanz mit einem empfohlenen Standard von 4 GB.
+- Server-Favoriten mit Statusprüfung und direktem Beitritt über das aktive Profil.
+- Profile als ZIP exportieren und importieren; Spielwelten werden nur auf Wunsch geteilt.
+- Automatische, begrenzte Sicherungspunkte für Mods und Einstellungen mit Profil-Rollback.
+- Spielzeit je Profil erfassen und in der Launcher-Übersicht anzeigen.
 
 - ZERO CLIENT-Branding in Launcher-Oberfläche, Fenstername, Statusmeldungen und Assets.
 - Individueller Launcher-Hintergrund mit dem bereitgestellten ZERO CLIENT Artwork.
@@ -56,6 +60,19 @@ Startknopf und Skinmodell bleiben dabei in einer gut bedienbaren Größe.
   fehlgeschlagen, erscheint ein Hinweis am Kontoknopf.
 - Vanilla-, Fabric-, Forge- und NeoForge-Profile anlegen. Der jeweilige
   Loader wird beim Start für die ausgewählte Minecraft-Version installiert.
+- Server-Favoriten speichern, den Minecraft-Serverstatus abfragen und direkt
+  mit dem aktiven Profil beitreten. Favoriten werden lokal in der Profildatei
+  gespeichert; die Statusabfrage erfolgt erst nach Auswahl von „Status prüfen“.
+- Profile als ZIP-Paket exportieren oder importieren. Launcher-Caches,
+  Kontodateien, Multiplayer-Serverlisten und Spielwelten werden standardmäßig nicht geteilt;
+  beim Export kann das Einschließen der Welten ausdrücklich gewählt werden.
+- Vor Spielstarts und Änderungen an Mods, Ressourcenpaketen oder Shadern
+  erstellt ZERO CLIENT bei Bedarf einen Sicherungspunkt. Bis zu fünf
+  Sicherungspunkte enthalten Mods, Konfigurationen, Ressourcen,
+  Shader und Profilversion, aber keine Spielwelten. Im Profilbereich lässt
+  sich ein Stand wiederherstellen; vorher wird der aktuelle Stand gesichert.
+- Spielzeit wird pro Profil beim Beenden des Minecraft-Prozesses gespeichert
+  und in der Profilübersicht angezeigt.
 - Lokale `.jar`-Mods einem einzelnen Profil hinzufügen, daraus entfernen oder
   den Mods-Ordner öffnen. In der Mod-Liste können sie für den nächsten Start
   aktiviert und deaktiviert werden; deaktivierte Dateien erhalten die Endung
