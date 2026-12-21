@@ -16,6 +16,9 @@
     <EmbeddedResource Include="Assets\ZeroClientLogo.png">
       <LogicalName>MinecraftClient.Assets.ZeroClientLogo.png</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Assets\LauncherBackground.jpg">
+      <LogicalName>MinecraftClient.Assets.LauncherBackground.jpg</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="../mods/RequiredFabricMod/build/libs/polskalauncher-required.jar">
       <LogicalName>MinecraftClient.RequiredFabricMod.polskalauncher-required.jar</LogicalName>
     </EmbeddedResource>

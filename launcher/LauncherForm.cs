@@ -4490,10 +4490,21 @@ internal sealed class ActivityStrip : Control
 
 internal sealed class PlayStagePanel : Panel
 {
+    private readonly Image _background;
+
     public PlayStagePanel()
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        _background = LoadBackground();
+    }
+
+    private static Image LoadBackground()
+    {
+        using Stream stream = typeof(LauncherForm).Assembly.GetManifestResourceStream(
+            "MinecraftClient.Assets.LauncherBackground.jpg") ??
+            throw new InvalidOperationException("Das eingebettete Launcher-Hintergrundbild fehlt.");
+        return Image.FromStream(stream);
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
@@ -4510,26 +4521,18 @@ internal sealed class PlayStagePanel : Panel
         using var shape = CardPanel.CreateRoundedPath(bounds, 16);
         var graphicsState = g.Save();
         g.SetClip(shape, CombineMode.Intersect);
-        using var background = new LinearGradientBrush(ClientRectangle,
-            Color.FromArgb(4, 5, 10), Color.FromArgb(55, 25, 112), 18f);
-        g.FillRectangle(background, ClientRectangle);
-
-        float w = ClientSize.Width;
-        float h = ClientSize.Height;
-        using var distant = new SolidBrush(Color.FromArgb(68, 74, 38, 125));
-        using var near = new SolidBrush(Color.FromArgb(145, 7, 6, 18));
-        g.FillPolygon(distant,
-        [
-            new PointF(w * .35f, h), new PointF(w * .35f, h * .72f),
-            new PointF(w * .50f, h * .49f), new PointF(w * .62f, h * .63f),
-            new PointF(w * .77f, h * .35f), new PointF(w, h * .58f), new PointF(w, h)
-        ]);
-        g.FillPolygon(near,
-        [
-            new PointF(0, h), new PointF(0, h * .88f), new PointF(w * .24f, h * .72f),
-            new PointF(w * .48f, h * .84f), new PointF(w * .70f, h * .62f),
-            new PointF(w, h * .77f), new PointF(w, h)
-        ]);
+        float scale = Math.Max(ClientSize.Width / (float)_background.Width,
+            ClientSize.Height / (float)_background.Height);
+        int drawWidth = (int)Math.Round(_background.Width * scale);
+        int drawHeight = (int)Math.Round(_background.Height * scale);
+        var drawBounds = new Rectangle(
+            (ClientSize.Width - drawWidth) / 2,
+            (ClientSize.Height - drawHeight) / 2,
+            drawWidth, drawHeight);
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        g.DrawImage(_background, drawBounds);
+        using var overlay = new SolidBrush(Color.FromArgb(90, 3, 2, 12));
+        g.FillRectangle(overlay, ClientRectangle);
         g.Restore(graphicsState);
         using var border = new Pen(Color.FromArgb(95, 139, 53, 255));
         g.DrawPath(border, shape);
