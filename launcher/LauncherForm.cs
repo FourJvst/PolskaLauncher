@@ -69,6 +69,8 @@ internal sealed class LauncherForm : Form
     private readonly CheckBox _showGameConsole = new();
     private readonly CheckBox _showDiscordActivity = new();
     private readonly CheckBox _showDiscordServer = new();
+    private readonly CheckBox _startWithWindows = new();
+    private readonly ComboBox _startMode = new();
     private readonly Label _discordStatus = new();
     private DiscordPresence? _discordPresence;
     private int _discordGeneration;
@@ -107,6 +109,8 @@ internal sealed class LauncherForm : Form
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
+        _state = _profileStore.Load();
+        WindowState = _state.StartFullscreen ? FormWindowState.Maximized : FormWindowState.Normal;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.ResizeRedraw, true);
 
@@ -1981,7 +1985,7 @@ internal sealed class LauncherForm : Form
         AddPageHeading(page, "Einstellungen", "Passe deinen Launcher an.");
 
         var columns = CreatePageColumns(page, 68);
-        var card = CreateCard(300);
+        var card = CreateCard(560);
         card.Dock = DockStyle.Fill;
         card.Margin = new Padding(0, 0, 14, 0);
         card.Controls.Add(CardCaption("SPIELKONSOLE", 22, 20));
@@ -2019,6 +2023,27 @@ internal sealed class LauncherForm : Form
             Location = new Point(24, 354),
             Size = new Size(430, 80)
         });
+        card.Controls.Add(CardCaption("LAUNCHER-START", 22, 420));
+        _startWithWindows.Text = "Beim Start von Windows automatisch starten";
+        _startWithWindows.ForeColor = Color.White;
+        _startWithWindows.Font = new Font("Segoe UI Semibold", 10, FontStyle.Bold);
+        _startWithWindows.Location = new Point(22, 452);
+        _startWithWindows.Size = new Size(450, 32);
+        _startWithWindows.CheckedChanged += (_, _) => SaveStartupSetting();
+        card.Controls.Add(_startWithWindows);
+        card.Controls.Add(new Label
+        {
+            Text = "Fenster beim Launcher-Start:",
+            ForeColor = MutedColor,
+            Location = new Point(24, 492),
+            Size = new Size(180, 24)
+        });
+        _startMode.DropDownStyle = ComboBoxStyle.DropDownList;
+        _startMode.Items.AddRange(["Normal", "Vollbild"]);
+        _startMode.Location = new Point(205, 488);
+        _startMode.Size = new Size(220, 28);
+        _startMode.SelectedIndexChanged += (_, _) => SaveWindowModeSetting();
+        card.Controls.Add(_startMode);
         columns.Controls.Add(card, 0, 0);
 
         var discordCard = CreateCard(300);
@@ -2272,6 +2297,81 @@ internal sealed class LauncherForm : Form
         }
     }
 
+    private void SaveStartupSetting()
+    {
+        if (_refreshingSettings)
+        {
+            return;
+        }
+
+        bool previous = _state.StartWithWindows;
+        _state.StartWithWindows = _startWithWindows.Checked;
+        try
+        {
+            string executable = Environment.ProcessPath ?? "";
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Run");
+            if (_state.StartWithWindows)
+            {
+                if (string.IsNullOrWhiteSpace(executable))
+                    throw new InvalidOperationException("Der Launcher-Pfad konnte nicht ermittelt werden.");
+                key?.SetValue("PolskaLauncher", $"\"{executable}\"");
+            }
+            else
+            {
+                key?.DeleteValue("PolskaLauncher", false);
+            }
+            _profileStore.Save(_state);
+            SetStatus(_state.StartWithWindows
+                ? "PolskaLauncher startet jetzt automatisch mit Windows."
+                : "Automatischer Windows-Start wurde deaktiviert.");
+        }
+        catch (Exception exception)
+        {
+            _state.StartWithWindows = previous;
+            _refreshingSettings = true;
+            _startWithWindows.Checked = previous;
+            _refreshingSettings = false;
+            ShowError("Windows-Start konnte nicht gespeichert werden", exception);
+        }
+    }
+
+    private void SaveWindowModeSetting()
+    {
+        if (_refreshingSettings || _startMode.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        bool previous = _state.StartFullscreen;
+        _state.StartFullscreen = _startMode.SelectedIndex == 1;
+        try
+        {
+            _profileStore.Save(_state);
+            if (_state.StartFullscreen)
+            {
+                WindowState = FormWindowState.Maximized;
+            }
+            else
+            {
+                WindowState = FormWindowState.Normal;
+                Size = new Size(1320, 850);
+                CenterToScreen();
+            }
+            SetStatus(_state.StartFullscreen
+                ? "Launcher startet künftig im Vollbildmodus."
+                : "Launcher startet künftig im normalen Fenster.");
+        }
+        catch (Exception exception)
+        {
+            _state.StartFullscreen = previous;
+            _refreshingSettings = true;
+            _startMode.SelectedIndex = previous ? 1 : 0;
+            _refreshingSettings = false;
+            ShowError("Fenster-Modus konnte nicht gespeichert werden", exception);
+        }
+    }
+
     private async Task InitializeAsync()
     {
         SetBusy(true, "Lade Minecraft-Versionen und Profile …");
@@ -2296,6 +2396,8 @@ internal sealed class LauncherForm : Form
             _showGameConsole.Checked = _state.ShowGameConsole;
             _showDiscordActivity.Checked = _state.ShowDiscordActivity;
             _showDiscordServer.Checked = _state.ShowDiscordServer;
+            _startWithWindows.Checked = _state.StartWithWindows;
+            _startMode.SelectedIndex = _state.StartFullscreen ? 1 : 0;
             _refreshingSettings = false;
             _showGameConsole.Enabled = true;
             _showDiscordActivity.Enabled = true;

@@ -26,6 +26,8 @@ internal sealed class LauncherState
     public bool ShowGameConsole { get; set; }
     public bool ShowDiscordActivity { get; set; }
     public bool ShowDiscordServer { get; set; }
+    public bool StartWithWindows { get; set; }
+    public bool StartFullscreen { get; set; }
 }
 
 internal sealed class ProfileStore
