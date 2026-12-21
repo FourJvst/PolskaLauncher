@@ -46,6 +46,12 @@ jobs:
             }
           }
 
+      - name: Report existing release
+        if: env.RELEASE_EXISTS == 'true'
+        shell: pwsh
+        run: |
+          Write-Host "Release $env:TAG existiert bereits und wird übersprungen."
+
       - name: Set up Java
         if: env.RELEASE_EXISTS != 'true'
         uses: actions/setup-java@v4
