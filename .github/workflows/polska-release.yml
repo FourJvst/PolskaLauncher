@@ -171,8 +171,21 @@ jobs:
           $previousRelease = $releases | Where-Object { $_.tag_name -ne $env:TAG } | Select-Object -First 1
           $changeLines = @()
           if ($previousRelease) {
-            $comparison = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/compare/$($previousRelease.tag_name)...$env:TAG" -Headers $headers
-            foreach ($change in @($comparison.commits | Select-Object -First 12)) {
+            try {
+              $comparison = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/compare/$($previousRelease.tag_name)...$env:TAG" -Headers $headers
+              $commits = @($comparison.commits)
+            } catch {
+              $commits = @(Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits?per_page=12" -Headers $headers)
+            }
+            foreach ($change in @($commits | Select-Object -First 12)) {
+              $message = ([string]$change.commit.message).Split([Environment]::NewLine)[0].Trim()
+              $author = if ($change.author.login) { $change.author.login } elseif ($change.commit.author.name) { $change.commit.author.name } else { "Unbekannt" }
+              $sha = ([string]$change.sha).Substring(0, [Math]::Min(7, ([string]$change.sha).Length))
+              if ($message) { $changeLines += "• `$sha` $message — $author" }
+            }
+          } else {
+            $commits = @(Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits?per_page=12" -Headers $headers)
+            foreach ($change in $commits) {
               $message = ([string]$change.commit.message).Split([Environment]::NewLine)[0].Trim()
               $author = if ($change.author.login) { $change.author.login } elseif ($change.commit.author.name) { $change.commit.author.name } else { "Unbekannt" }
               $sha = ([string]$change.sha).Substring(0, [Math]::Min(7, ([string]$change.sha).Length))
