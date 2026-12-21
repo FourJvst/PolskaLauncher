@@ -1,5 +1,7 @@
 # PolskaLauncher
 
+Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
+
 ## Discord-Update-Benachrichtigungen
 
 GitHub veröffentlicht in `.github/workflows/discord-release.yml` eine Discord-Nachricht,
