@@ -33,14 +33,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          gh release view "$env:TAG" --repo "${{ github.repository }}" *> $null
-          if ($LASTEXITCODE -eq 0) {
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $uri = "https://api.github.com/repos/${{ github.repository }}/releases/tags/$env:TAG"
+          try {
+            Invoke-RestMethod -Uri $uri -Headers $headers | Out-Null
             "RELEASE_EXISTS=true" | Out-File -FilePath $env:GITHUB_ENV -Append
-          } else {
-            "RELEASE_EXISTS=false" | Out-File -FilePath $env:GITHUB_ENV -Append
+          } catch {
+            if ($_.Exception.Response.StatusCode.value__ -eq 404) {
+              "RELEASE_EXISTS=false" | Out-File -FilePath $env:GITHUB_ENV -Append
+            } else {
+              throw
+            }
           }
-          exit 0
 
       - name: Set up Java
         if: env.RELEASE_EXISTS != 'true'
