@@ -159,6 +159,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_AUTHOR: ${{ github.actor }}
         run: |
           if (-not $env:DISCORD_WEBHOOK_URL) {
             Write-Warning "DISCORD_WEBHOOK_URL is not configured."
@@ -200,21 +201,27 @@ jobs:
           if ($changeLines.Count -eq 0) { $changeLines = @("• Verbesserungen und Fehlerbehebungen.") }
           $changesText = ($changeLines -join "`n")
 
+          $releaseAuthor = [string]$env:DISCORD_AUTHOR
+          $authorField = $null
+          if ($releaseAuthor -and $releaseAuthor -notmatch 'copilot|\[bot\]$') {
+            $authorField = @{ name = $releaseAuthor; url = "https://github.com/$releaseAuthor" }
+          }
+
+          $embed = @{
+            title = "ZERO CLIENT $env:TAG"
+            url = $releaseUrl
+            description = "Eine neue ZERO CLIENT-Version wurde veröffentlicht.`n`n**Highlights**`n" + $changesText
+            color = 9442303
+            fields = @(
+              @{ name = "Version"; value = "``$env:TAG``"; inline = $true }
+            )
+            footer = @{ text = "ZERO CLIENT" }
+          }
+          if ($authorField) { $embed.author = $authorField }
+
           $payload = @{
             username = "ZERO CLIENT Updates"
-            embeds = @(
-              @{
-                title = "ZERO CLIENT $env:TAG"
-                url = $releaseUrl
-                author = @{ name = "FourJvst"; url = "https://github.com/FourJvst" }
-                description = "Eine neue ZERO CLIENT-Version wurde veröffentlicht.`n`n**Highlights**`n" + $changesText
-                color = 9442303
-                fields = @(
-                  @{ name = "Version"; value = "``$env:TAG``"; inline = $true }
-                )
-                footer = @{ text = "ZERO CLIENT" }
-              }
-            )
+            embeds = @($embed)
           } | ConvertTo-Json -Depth 8
 
           Invoke-RestMethod -Uri $env:DISCORD_WEBHOOK_URL `

@@ -19,6 +19,7 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
           RELEASE_URL: ${{ github.event.release.html_url || github.server_url }}
           RELEASE_BODY: ${{ github.event.release.body || 'Eine neue ZERO CLIENT-Version wurde veröffentlicht.' }}
+          DISCORD_AUTHOR: ${{ github.actor }}
         run: |
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then
             echo "DISCORD_WEBHOOK_URL is not configured."
@@ -37,18 +38,24 @@ jobs:
           tag = trunc(os.environ.get("RELEASE_TAG"), 50)
           url = os.environ.get("RELEASE_URL") or "https://github.com/FourJvst/PolskaLauncher"
           body = trunc(os.environ.get("RELEASE_BODY") or "Eine neue ZERO CLIENT-Version wurde veröffentlicht.", 1500)
+          author = (os.environ.get("DISCORD_AUTHOR") or "").strip()
+          author_field = None
+          if author and "copilot" not in author.casefold() and not author.casefold().endswith("[bot]"):
+              author_field = {"name": author, "url": f"https://github.com/{author}"}
 
+          embed = {
+              "title": name,
+              "description": body,
+              "url": url,
+              "color": 9442303,
+              "fields": ([{"name": "Version", "value": f"`{tag}`", "inline": True}] if tag else []),
+              "footer": {"text": "ZERO CLIENT"},
+          }
+          if author_field:
+              embed["author"] = author_field
           payload = {
               "username": "ZERO CLIENT Updates",
-              "embeds": [{
-                  "title": name,
-                  "description": body,
-                  "url": url,
-                  "author": {"name": "FourJvst", "url": "https://github.com/FourJvst"},
-                  "color": 9442303,
-                  "fields": ([{"name": "Version", "value": f"`{tag}`", "inline": True}] if tag else []),
-                  "footer": {"text": "ZERO CLIENT"},
-              }]
+              "embeds": [embed]
           }
           with open("discord-payload.json", "w", encoding="utf-8") as file:
               json.dump(payload, file, ensure_ascii=False)
