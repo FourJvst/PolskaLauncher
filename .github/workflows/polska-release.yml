@@ -182,9 +182,9 @@ jobs:
             $commits = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits?per_page=12" -Headers $headers
           }
           foreach ($change in $commits) {
-            $message = ([string]$change.commit.message).Split([Environment]::NewLine)[0].Trim()
+            $message = ([string]$change.commit.message -split '\r?\n', 2)[0].Trim()
             $author = [string]$change.author.login
-            if (-not $message -or $author -eq "github-actions[bot]" -or
+            if (-not $message -or $author -match '(?i)copilot|\[bot\]$' -or
                 $message -match '\[skip ci\]|^Bump launcher version\b|^Trigger Discord\b|^docs?:\s') {
               continue
             }
@@ -203,7 +203,7 @@ jobs:
 
           $releaseAuthor = [string]$env:DISCORD_AUTHOR
           $authorField = $null
-          if ($releaseAuthor -and $releaseAuthor -notmatch 'copilot|\[bot\]$') {
+          if ($releaseAuthor -and $releaseAuthor -notmatch '(?i)copilot|\[bot\]$') {
             $authorField = @{ name = $releaseAuthor; url = "https://github.com/$releaseAuthor" }
           }
 
