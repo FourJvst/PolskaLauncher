@@ -49,3 +49,10 @@ tasks.register('verifyBadgeAppearance', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'de.polskalauncher.mixin.BadgeAppearanceTest'
 }
+
+tasks.register('verifyChatService', JavaExec) {
+    group = 'verification'
+    description = 'Runs chat service request serialization checks.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'de.polskalauncher.ChatServiceTest'
+}

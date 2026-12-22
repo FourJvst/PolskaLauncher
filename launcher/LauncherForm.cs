@@ -689,8 +689,39 @@ internal sealed class LauncherForm : Form
             ForeColor = MutedColor,
             Dock = DockStyle.Fill
         }, 0, 3);
+        var crashHelp = new Button
+        {
+            Text = "Crash-Hilfe für aktives Profil",
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 8, 0, 0)
+        };
+        StyleButton(crashHelp, isPrimary: false);
+        crashHelp.Click += (_, _) => AnalyzeProfileCrash();
+        layout.Controls.Add(crashHelp, 0, 4);
         card.Controls.Add(layout);
         page.Controls.Add(card);
+    }
+
+    private void AnalyzeProfileCrash()
+    {
+        var profile = GetActiveProfile();
+        if (profile is null)
+        {
+            MessageBox.Show(this, "Wähle zuerst ein Spielprofil aus.",
+                "Crash-Hilfe", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        try
+        {
+            string result = CrashDiagnosticAnalyzer.Analyze(_profileStore.GetProfileDirectory(profile));
+            MessageBox.Show(this, result, $"Crash-Hilfe — {profile.Name}",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ShowError("Crash-Analyse fehlgeschlagen", exception);
+        }
     }
 
     private void BuildProfilesPage()

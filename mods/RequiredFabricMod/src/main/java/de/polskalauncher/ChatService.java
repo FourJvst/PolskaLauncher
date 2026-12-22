@@ -1,8 +1,10 @@
 package de.polskalauncher;
 
 import com.google.gson.JsonArray;
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -10,20 +12,30 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import org.slf4j.Logger;
 
 public final class ChatService {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Gson GSON = new Gson();
     private static final URI SERVICE = URI.create("https://polska-badge-server.onrender.com/");
     private static final URI JOIN = URI.create("https://sessionserver.mojang.com/session/minecraft/join");
+    private static final long HEARTBEAT_INTERVAL_MILLIS = 20_000L;
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15)).build();
+    private final AtomicBoolean presenceRequestPending = new AtomicBoolean();
     private static ChatService instance;
 
     private String uuid;
     private String token;
+    private long nextPresenceHeartbeatAt;
 
     private ChatService() {}
 
@@ -40,6 +52,31 @@ public final class ChatService {
         return new Snapshot(readFriends(friends.getAsJsonArray("friends")),
                 readFriends(friends.getAsJsonArray("requests")),
                 readMessages(poll.getAsJsonArray("messages")));
+    }
+
+    public void tickPresence() {
+        long now = System.currentTimeMillis();
+        if (now < nextPresenceHeartbeatAt ||
+                !presenceRequestPending.compareAndSet(false, true)) return;
+        nextPresenceHeartbeatAt = now + HEARTBEAT_INTERVAL_MILLIS;
+        CompletableFuture.runAsync(() -> {
+            try {
+                synchronized (this) {
+                    ensureRegistered();
+                    heartbeat();
+                }
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new CompletionException(exception);
+            } catch (IOException exception) {
+                throw new CompletionException(exception);
+            } finally {
+                presenceRequestPending.set(false);
+            }
+        }).exceptionally(exception -> {
+            LOGGER.warn("ZERO CLIENT-Freundesstatus konnte nicht aktualisiert werden", exception);
+            return null;
+        });
     }
 
     public synchronized void request(String username) throws IOException, InterruptedException {
@@ -97,16 +134,23 @@ public final class ChatService {
         var server = client.getCurrentServer();
         String serverName = server == null ? null :
                 server.name == null || server.name.isBlank() ? server.ip : server.name;
+        if (serverName != null && (serverName.length() > 70 ||
+                !serverName.equals(serverName.trim()) || serverName.matches(".*[\\x00-\\x1f\\x7f].*")))
+            serverName = null;
+        String joinAddress = server == null ? null : server.ip;
+        if (joinAddress != null && (joinAddress.length() > 70 ||
+                !ServerAddress.isValidAddress(joinAddress)))
+            joinAddress = null;
         Map<String, Object> body = new HashMap<>();
         body.put("uuid", uuid);
         body.put("token", token);
-        if (serverName != null) body.put("server", serverName);
+        body.put("server", serverName);
+        body.put("joinAddress", joinAddress);
         post("heartbeat", body);
     }
 
     private JsonObject post(String path, Map<String, ?> body) throws IOException, InterruptedException {
-        JsonObject json = new JsonObject();
-        body.forEach((key, value) -> json.addProperty(key, value.toString()));
+        JsonObject json = serializeBody(body);
         HttpRequest request = HttpRequest.newBuilder(URI.create(SERVICE + path))
                 .timeout(Duration.ofSeconds(90))
                 .header("Content-Type", "application/json")
@@ -117,13 +161,21 @@ public final class ChatService {
         return JsonParser.parseString(response.body()).getAsJsonObject();
     }
 
+    static JsonObject serializeBody(Map<String, ?> body) {
+        JsonObject json = new JsonObject();
+        body.forEach((key, value) -> json.add(key, GSON.toJsonTree(value)));
+        return json;
+    }
+
     private static List<Friend> readFriends(JsonArray array) {
         List<Friend> result = new ArrayList<>();
         if (array == null) return result;
         for (var element : array) {
             JsonObject item = element.getAsJsonObject();
+            String joinAddress = item.has("join_address") && !item.get("join_address").isJsonNull()
+                    ? item.get("join_address").getAsString() : null;
             result.add(new Friend(item.get("uuid").getAsString(), item.get("username").getAsString(),
-                    item.has("online") && item.get("online").getAsBoolean()));
+                    item.has("online") && item.get("online").getAsBoolean(), joinAddress));
         }
         return result;
     }
@@ -139,7 +191,7 @@ public final class ChatService {
         return result;
     }
 
-    public record Friend(String uuid, String username, boolean online) {}
+    public record Friend(String uuid, String username, boolean online, String joinAddress) {}
     public record Message(long id, String sender, String recipient, String text) {}
     public record Snapshot(List<Friend> friends, List<Friend> requests, List<Message> messages) {}
 }

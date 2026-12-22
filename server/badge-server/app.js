@@ -114,16 +114,23 @@ function createServer({ db, config, fetchImpl = globalThis.fetch, logger = conso
       const tokenHash = hash(data.token);
       if (path === '/heartbeat' || path === '/end') {
         let server;
+        let joinAddress;
         if (path === '/heartbeat') {
           if (data.server !== undefined && data.server !== null &&
               (typeof data.server !== 'string' ||
               data.server.length > 70 || data.server !== data.server.trim() ||
               /[\u0000-\u001f\u007f]/.test(data.server)))
             return send(res, 400, { error: 'Invalid server name' });
+          if (data.joinAddress !== undefined && data.joinAddress !== null &&
+              (typeof data.joinAddress !== 'string' ||
+              data.joinAddress.length > 70 || data.joinAddress !== data.joinAddress.trim() ||
+              /[\u0000-\u001f\u007f]/.test(data.joinAddress)))
+            return send(res, 400, { error: 'Invalid join address' });
           server = data.server || null;
+          joinAddress = data.joinAddress === undefined ? undefined : data.joinAddress || null;
         }
         const success = path === '/heartbeat'
-          ? await db.heartbeat(data.uuid, tokenHash, server)
+          ? await db.heartbeat(data.uuid, tokenHash, server, joinAddress)
           : await db.end(data.uuid, tokenHash);
         if (!success) return send(res, 401, { error: 'Session expired or invalid' });
         return send(res, 200, path === '/heartbeat' ? { expiresInSeconds: 120 } : { ended: true });

@@ -1,8 +1,10 @@
 package de.polskalauncher.mixin;
 
 import de.polskalauncher.ServerPresence;
+import de.polskalauncher.ChatService;
 import de.polskalauncher.FourModsScreen;
 import de.polskalauncher.FriendChatScreen;
+import de.polskalauncher.QuickMenuScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
@@ -20,6 +22,8 @@ public abstract class MinecraftClientMixin {
     private boolean fourmods$wasOpenKeyDown;
     @Unique
     private boolean fourmods$wasChatKeyDown;
+    @Unique
+    private boolean fourmods$wasQuickMenuKeyDown;
 
     @Inject(method = "tick()V", at = @At("TAIL"), remap = false)
     private void polska$updateServerPresence(CallbackInfo callback) {
@@ -30,11 +34,21 @@ public abstract class MinecraftClientMixin {
             client.gui.setScreen(new FourModsScreen());
         fourmods$wasOpenKeyDown = openKeyDown;
 
+        boolean quickMenuKeyDown = client.isWindowActive() &&
+                InputConstants.isKeyDown(SDLScancode.SDL_SCANCODE_F6);
+        if (quickMenuKeyDown && !fourmods$wasQuickMenuKeyDown &&
+                client.player != null && client.gui.screen() == null)
+            client.gui.setScreen(new QuickMenuScreen());
+        fourmods$wasQuickMenuKeyDown = quickMenuKeyDown;
+
         boolean chatKeyDown = client.isWindowActive() &&
                 InputConstants.isKeyDown(SDLScancode.SDL_SCANCODE_F7);
         if (chatKeyDown && !fourmods$wasChatKeyDown && client.player != null && client.gui.screen() == null)
             client.gui.setScreen(new FriendChatScreen());
         fourmods$wasChatKeyDown = chatKeyDown;
+
+        if (client.player != null)
+            ChatService.get().tickPresence();
 
         ServerData server = client.getCurrentServer();
         if (client.player == null || client.level == null || client.getConnection() == null ||

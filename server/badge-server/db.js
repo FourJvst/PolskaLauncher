@@ -23,9 +23,10 @@ class Database {
       );
       CREATE TABLE IF NOT EXISTS polska_badges.badge_sessions (
         uuid text NOT NULL REFERENCES polska_badges.badge_accounts(uuid),
-        token_hash text NOT NULL, expires_at timestamptz NOT NULL,
+        token_hash text NOT NULL, expires_at timestamptz NOT NULL, join_address text,
         PRIMARY KEY (uuid, token_hash)
       );
+      ALTER TABLE polska_badges.badge_sessions ADD COLUMN IF NOT EXISTS join_address text;
       CREATE INDEX IF NOT EXISTS badge_sessions_expiry_idx ON polska_badges.badge_sessions (expires_at);
       CREATE TABLE IF NOT EXISTS polska_badges.badge_redeem_attempts (
         uuid text NOT NULL, attempted_at timestamptz NOT NULL
@@ -113,7 +114,8 @@ class Database {
          ON CONFLICT (uuid) DO UPDATE SET username = EXCLUDED.username`,
         [uuid, username]);
       await client.query(
-        `INSERT INTO polska_badges.badge_sessions VALUES ($1, $2, clock_timestamp() + interval '120 seconds')`,
+        `INSERT INTO polska_badges.badge_sessions (uuid, token_hash, expires_at)
+         VALUES ($1, $2, clock_timestamp() + interval '120 seconds')`,
         [uuid, hash]);
     });
   }
@@ -125,10 +127,12 @@ class Database {
     return result.rowCount > 0;
   }
 
-  async heartbeat(uuid, hash, server) {
+  async heartbeat(uuid, hash, server, joinAddress) {
     const result = await this.pool.query(
       `WITH heartbeat AS (
-         UPDATE polska_badges.badge_sessions SET expires_at = clock_timestamp() + interval '120 seconds'
+         UPDATE polska_badges.badge_sessions
+         SET expires_at = clock_timestamp() + interval '120 seconds',
+             join_address = CASE WHEN $4 THEN $5 ELSE join_address END
          WHERE uuid = $1 AND token_hash = $2 AND expires_at > clock_timestamp()
          RETURNING uuid
        )
@@ -136,7 +140,7 @@ class Database {
        SET server = $3, last_seen = clock_timestamp()
        WHERE uuid = $1 AND EXISTS (SELECT 1 FROM heartbeat)
        RETURNING uuid`,
-      [uuid, hash, server]);
+      [uuid, hash, server, joinAddress !== undefined, joinAddress ?? null]);
     return result.rowCount > 0;
   }
 
@@ -179,12 +183,20 @@ class Database {
   async friends(uuid) {
     const [friends, requests] = await Promise.all([
       this.pool.query(
-        `        SELECT a.uuid, a.username, a.server, a.last_seen,
-          EXISTS (SELECT 1 FROM polska_badges.badge_sessions s
-                  WHERE s.uuid = a.uuid AND s.expires_at > clock_timestamp()) AS online
+        `SELECT a.uuid, a.username, a.server,
+          CASE WHEN presence.online THEN presence.join_address ELSE NULL END AS join_address,
+          a.last_seen, presence.online
          FROM polska_badges.friendships f
          JOIN polska_badges.badge_accounts a ON a.uuid = CASE
            WHEN f.uuid_a = $1 THEN f.uuid_b ELSE f.uuid_a END
+         CROSS JOIN LATERAL (
+           SELECT EXISTS (SELECT 1 FROM polska_badges.badge_sessions s
+                          WHERE s.uuid = a.uuid AND s.expires_at > clock_timestamp()) AS online,
+             (SELECT s.join_address FROM polska_badges.badge_sessions s
+              WHERE s.uuid = a.uuid AND s.expires_at > clock_timestamp()
+                AND s.join_address IS NOT NULL
+              ORDER BY s.expires_at DESC LIMIT 1) AS join_address
+         ) presence
          WHERE f.uuid_a = $1 OR f.uuid_b = $1`, [uuid]),
       this.pool.query(
         `SELECT a.uuid, a.username

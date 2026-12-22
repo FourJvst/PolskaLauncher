@@ -13,7 +13,9 @@ Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
 - ZERO CLIENT-Branding in Launcher-Oberfläche, Fenstername, Statusmeldungen und Assets.
 - Individueller Launcher-Hintergrund mit dem bereitgestellten ZERO CLIENT Artwork.
 - Automatische Windows-Startup-Option sowie Vollbild-/Normalmodus.
-- Minecraft-Freundes- und Chat-Oberfläche mit Avataren, Status und Serverinformationen.
+- Ingame-Freundeschat mit Online-Status und Server-Beitritt für bestätigte Freunde.
+- Lokale Crash-Hilfe, die den letzten Crash-Report oder das Spiel-Log nach Mod-Hinweisen durchsucht.
+- Ingame-Schnellmenü für Screenshots, ZERO CLIENT Chat und FourMods.
 - Mod-, Profil-, Skin- und Modrinth-Verwaltung mit bestehenden Launcher-Funktionen.
 - Clientseitige Cosmetics, Emotes und Cape-Unterstützung für Minecraft 26.3.
 - Screenshot-Funktion mit Kopieren-in-Zwischenablage-Ablauf.
@@ -365,6 +367,9 @@ Schaltfläche oben rechts kann es einklappen oder schließen. Zoom und FPS Displ
 steuern vorhandene Launcher-Funktionen; weitere Module sind gekennzeichnete
 Beispiele und ändern derzeit keine Spielmechanik.
 
+Mit Fabric öffnet `F6` das ZERO CLIENT Schnellmenü. Es bietet einen Screenshot,
+den Chat und das FourMods-Menü; im Pause-Menü gibt es ebenfalls einen Schnellmenü-Button.
+
 Unter „Cosmetics“ lassen sich clientseitige Tanz-Emotes (`Dance`, `Wave`) und
 ein violettes ZERO CLIENT-Cape auswählen. Die Auswahl wird pro Instanz
 gespeichert. Emotes und Cape werden nur lokal im eigenen Minecraft-Client
@@ -382,8 +387,17 @@ Freunde und Privatnachrichten sind nur im Spiel verfügbar, nicht mehr im
 Launcher. In Minecraft 26.3 mit Fabric öffnet F7 den Chat-Overlay; alternativ
 gibt es im Pause-Menü die Schaltfläche „Chat“. Der Chat verwendet das
 angemeldete Minecraft-Konto, unterstützt Freundschaftsanfragen und
-Direktnachrichten und aktualisiert sich alle fünf Sekunden. Dafür muss der
-Chat-Dienst mit den Endpunkten `/friends/*` und `/chat/*` erreichbar sein.
+Direktnachrichten und aktualisiert sich alle fünf Sekunden. Bestätigte Freunde
+sehen deine Serveradresse während du spielst; bei einem online befindlichen
+Freund mit Serveradresse kannst du direkt über „Beitreten“ verbinden. Dafür muss
+der Chat-Dienst mit den Endpunkten `/friends/*` und `/chat/*` erreichbar sein.
+
+## Crash-Hilfe
+
+Unter „Info“ kann die Crash-Hilfe das aktive Profil lokal untersuchen. Sie liest
+den letzten Crash-Report oder `logs/latest.log`, sucht nach Fehlerursachen und
+Mod-Kandidaten und lädt keine Logs hoch. Die Zuordnung ist eine Heuristik und
+kein sicherer Beweis für die Ursache.
 
 Für jedes neue Release:
 

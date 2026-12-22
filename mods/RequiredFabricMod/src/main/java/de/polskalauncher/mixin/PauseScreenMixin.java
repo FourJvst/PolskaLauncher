@@ -2,6 +2,7 @@ package de.polskalauncher.mixin;
 
 import de.polskalauncher.FourModsScreen;
 import de.polskalauncher.FriendChatScreen;
+import de.polskalauncher.QuickMenuScreen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -23,6 +24,9 @@ public abstract class PauseScreenMixin extends Screen {
         addRenderableWidget(Button.builder(Component.literal("FourMods"),
                 button -> minecraft.gui.setScreen(new FourModsScreen()))
                 .bounds(width - 110, 8, 102, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Schnellmenü"),
+                button -> minecraft.gui.setScreen(new QuickMenuScreen()))
+                .bounds(width - 330, 8, 102, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Chat"),
                 button -> minecraft.gui.setScreen(new FriendChatScreen()))
                 .bounds(width - 220, 8, 102, 20).build());

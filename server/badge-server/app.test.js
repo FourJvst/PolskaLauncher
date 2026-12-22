@@ -20,12 +20,13 @@ class FakeDb {
   async createSession(id, token, username) {
     if (!this.accounts.has(id)) this.accounts.set(id, { uuid: id, username, unc: false, admin: false });
     else this.accounts.get(id).username = username;
-    this.sessions.set(id + token, true);
+    this.sessions.set(id + token, { joinAddress: null });
   }
   async authenticated(id, token) { return this.sessions.has(id + token); }
-  async heartbeat(id, token, server) {
+  async heartbeat(id, token, server, joinAddress) {
     if (!await this.authenticated(id, token)) return false;
     this.accounts.get(id).server = server;
+    if (joinAddress !== undefined) this.sessions.get(id + token).joinAddress = joinAddress;
     return true;
   }
   async end(id, token) { return this.sessions.delete(id + token); }
@@ -64,7 +65,13 @@ class FakeDb {
       for (const pair of this.friendships || []) {
         const [a, b] = pair.split(':');
         const friend = a === id ? b : b === id ? a : null;
-        if (friend) friends.push({ ...this.accounts.get(friend), online: this.sessions.has(friend + hash('other-token')) });
+        if (friend) {
+          const activeSessions = [...this.sessions.entries()].filter(([key]) => key.startsWith(friend));
+          const online = activeSessions.length > 0;
+          const account = this.accounts.get(friend);
+          const joinAddress = activeSessions.find(([, session]) => session.joinAddress)?.[1].joinAddress ?? null;
+          friends.push({ ...account, join_address: joinAddress, online });
+        }
       }
       const requests = [...(this.requests || [])].filter(([key]) => key.endsWith(id))
         .map(([key]) => ({ ...this.accounts.get(key.slice(0, -id.length)) }));
@@ -137,6 +144,7 @@ test('challenge is single use under concurrency; sessions are independent', asyn
   const b = { uuid, token: second.token };
   assert.equal((await post('/end', a)).status, 200);
   assert.equal((await post('/heartbeat', b)).status, 200);
+  assert.equal((await post('/heartbeat', { ...b, joinAddress: ' server.example ' })).status, 400);
   assert.deepEqual((await post('/status', { ...b, players: [uuid, other] })).body,
     { online: [uuid], registered: [uuid], special: {} });
   assert.equal((await post('/heartbeat', a)).status, 401);
@@ -173,9 +181,17 @@ test('friends and private chat are authenticated and friendship-gated', async t 
   await db.createSession(other, hash(otherToken), 'Other_User');
   assert.equal((await post('/friends/request', { ...auth, username: 'Other_User' })).status, 200);
   assert.equal((await post('/friends/accept', { uuid: other, token: otherToken, requester: uuid })).status, 200);
+  await db.heartbeat(other, hash(otherToken), 'Private server', 'play.example.net:25565');
+  const onlineFriends = await post('/friends/list', auth);
+  assert.equal(onlineFriends.body.friends[0].online, true);
+  assert.equal(onlineFriends.body.friends[0].join_address, 'play.example.net:25565');
   assert.equal((await post('/chat/send', { ...auth, recipient: other, text: 'Hallo' })).status, 200);
   assert.deepEqual((await post('/chat/poll', { uuid: other, token: otherToken, since: 0 })).body.messages,
     [{ id: '1', sender: uuid, recipient: other, text: 'Hallo' }]);
+  await db.end(other, hash(otherToken));
+  const offlineFriends = await post('/friends/list', auth);
+  assert.equal(offlineFriends.body.friends[0].online, false);
+  assert.equal(offlineFriends.body.friends[0].join_address, null);
   assert.equal((await post('/friends/remove', { ...auth, friend: other })).status, 200);
   assert.equal((await post('/chat/send', { ...auth, recipient: other, text: 'Nicht mehr' })).status, 403);
 });

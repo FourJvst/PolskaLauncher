@@ -5,10 +5,13 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -91,7 +94,8 @@ public final class FriendChatScreen extends Screen {
             ChatService.Friend friend = friends.get(i);
             int y = top + 98 + i * 34;
             if (friend.uuid().equals(selectedFriend)) graphics.fill(left + 28, y - 4, left + listWidth - 8, y + 26, 0xFF3A2850);
-            graphics.text(font, friend.username() + (friend.online() ? "  online" : ""), left + 34, y, WHITE);
+            String presence = friend.online() ? "  online" : "";
+            graphics.text(font, friend.username() + presence, left + 34, y, WHITE);
         }
         graphics.text(font, "ANFRAGEN", left + 34, top + 310, PURPLE);
         for (int i = 0; i < requests.size(); i++) {
@@ -107,7 +111,16 @@ public final class FriendChatScreen extends Screen {
         graphics.fill(chatX, top + 58, left + panelWidth - 20, top + panelHeight - 20, 0xFF18131F);
         graphics.text(font, selectedFriendName == null ? "Freund auswählen" : selectedFriendName,
                 chatX + 14, top + 74, PURPLE);
-        int messageY = top + 104;
+        ChatService.Friend activeFriend = selectedFriend();
+        if (activeFriend != null && activeFriend.online() && activeFriend.joinAddress() != null)
+            graphics.text(font, activeFriend.joinAddress(), chatX + 14, top + 92, MUTED);
+        if (canJoinSelectedFriend()) {
+            int joinX = left + panelWidth - 132;
+            int joinY = top + 64;
+            graphics.fill(joinX, joinY, joinX + 100, joinY + 26, 0xFF39284B);
+            graphics.text(font, "▶ Beitreten", joinX + 12, joinY + 9, WHITE);
+        }
+        int messageY = top + 122;
         for (ChatService.Message message : messages) {
             if (selectedFriend == null || (!message.sender().equals(selectedFriend) &&
                     !message.recipient().equals(selectedFriend))) continue;
@@ -152,6 +165,11 @@ public final class FriendChatScreen extends Screen {
                     return true;
                 }
             }
+        }
+        if (canJoinSelectedFriend() &&
+                inside(mouseX, mouseY, left + panelWidth - 132, top + 64, 100, 26)) {
+            joinSelectedFriend();
+            return true;
         }
         if (inside(mouseX, mouseY, left + 28, top + panelHeight - 68, listWidth - 36, 30)) {
             friendNameFocused = true;
@@ -248,6 +266,30 @@ public final class FriendChatScreen extends Screen {
                 Minecraft.getInstance().execute(() -> status = "Anfrage fehlgeschlagen");
             }
         });
+    }
+
+    private boolean canJoinSelectedFriend() {
+        ChatService.Friend friend = selectedFriend();
+        return friend != null && friend.online() && friend.joinAddress() != null &&
+                friend.joinAddress().length() <= 70 && ServerAddress.isValidAddress(friend.joinAddress());
+    }
+
+    private ChatService.Friend selectedFriend() {
+        if (selectedFriend == null) return null;
+        return friends.stream().filter(friend -> friend.uuid().equals(selectedFriend))
+                .findFirst().orElse(null);
+    }
+
+    private void joinSelectedFriend() {
+        ChatService.Friend friend = selectedFriend();
+        if (friend == null || !canJoinSelectedFriend()) {
+            status = "Kein beitretbarer Server verfügbar";
+            return;
+        }
+        ServerAddress address = ServerAddress.parseString(friend.joinAddress());
+        ServerData server = new ServerData(friend.username() + "'s Server",
+                friend.joinAddress(), ServerData.Type.OTHER);
+        ConnectScreen.startConnecting(this, Minecraft.getInstance(), address, server, false, null);
     }
 
     private static boolean inside(int mouseX, int mouseY, int x, int y, int width, int height) {
