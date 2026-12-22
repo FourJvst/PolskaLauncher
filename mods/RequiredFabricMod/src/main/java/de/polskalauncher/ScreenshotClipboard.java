@@ -20,7 +20,7 @@ public final class ScreenshotClipboard {
     public static final Identifier COPY_ACTION =
             Identifier.fromNamespaceAndPath("polskalauncher", "copy_screenshot");
     private static final ExecutorService CLIPBOARD_WORKER = Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "FourMods-Screenshot-Clipboard");
+        Thread thread = new Thread(task, "ZeroClient-Screenshot-Clipboard");
         thread.setDaemon(true);
         return thread;
     });

@@ -34,7 +34,7 @@ public final class FourModsScreen extends Screen {
     private boolean closing;
 
     public FourModsScreen() {
-        super(Component.literal("FourMods"));
+        super(Component.literal("ZeroClient"));
     }
 
     @Override
@@ -78,7 +78,7 @@ public final class FourModsScreen extends Screen {
         } else if (message != null && now < messageUntil) {
             graphics.text(font, message, left + sidebarWidth + 16, top + panelHeight - 21, PURPLE);
         } else {
-            graphics.text(font, "F8 · FourMods     ESC · Schließen",
+            graphics.text(font, "F8 · ZeroClient     ESC · Schließen",
                     left + sidebarWidth + 16, top + panelHeight - 21, MUTED);
         }
     }
@@ -97,7 +97,7 @@ public final class FourModsScreen extends Screen {
                             int mouseX, int mouseY) {
         graphics.fill(left + 1, top + 4, left + panelWidth - 1, top + 68, 0xF015101D);
         graphics.text(font, "✦", left + 20, top + 19, PURPLE);
-        graphics.text(font, "FourMods", left + 40, top + 14, WHITE);
+        graphics.text(font, "ZeroClient", left + 40, top + 14, WHITE);
         graphics.text(font, "CLIENT  ·  1.0.0", left + 41, top + 35, MUTED);
 
         int closeX = left + panelWidth - 38;

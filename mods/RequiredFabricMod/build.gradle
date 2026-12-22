@@ -31,7 +31,7 @@ jar {
 
 tasks.register('verifyFourModsConfig', JavaExec) {
     group = 'verification'
-    description = 'Runs FourMods configuration and screenshot pixel-copy checks.'
+    description = 'Runs ZeroClient configuration and screenshot pixel-copy checks.'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'de.polskalauncher.FourModsConfigTest'
 }

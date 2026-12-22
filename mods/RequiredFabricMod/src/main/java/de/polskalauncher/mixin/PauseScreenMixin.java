@@ -21,7 +21,7 @@ public abstract class PauseScreenMixin extends Screen {
     @Inject(method = "init()V", at = @At("TAIL"), remap = false)
     private void polska$addClientMenu(CallbackInfo callback) {
         if (!((PauseScreen) (Object) this).showsPauseMenu()) return;
-        addRenderableWidget(Button.builder(Component.literal("FourMods"),
+        addRenderableWidget(Button.builder(Component.literal("ZeroClient"),
                 button -> minecraft.gui.setScreen(new FourModsScreen()))
                 .bounds(width - 110, 8, 102, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Schnellmenü"),

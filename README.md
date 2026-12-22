@@ -15,7 +15,7 @@ Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
 - Automatische Windows-Startup-Option sowie Vollbild-/Normalmodus.
 - Ingame-Freundeschat mit Online-Status und Server-Beitritt für bestätigte Freunde.
 - Lokale Crash-Hilfe, die den letzten Crash-Report oder das Spiel-Log nach Mod-Hinweisen durchsucht.
-- Ingame-Schnellmenü für Screenshots, ZERO CLIENT Chat und FourMods.
+- Ingame-Schnellmenü für Screenshots, ZERO CLIENT Chat und ZeroClient-Einstellungen.
 - Mod-, Profil-, Skin- und Modrinth-Verwaltung mit bestehenden Launcher-Funktionen.
 - Clientseitige Cosmetics, Emotes und Cape-Unterstützung für Minecraft 26.3.
 - Screenshot-Funktion mit Kopieren-in-Zwischenablage-Ablauf.
@@ -103,8 +103,8 @@ Startknopf und Skinmodell bleiben dabei in einer gut bedienbaren Größe.
   sind als Pflicht-Mods geschützt.
   Manuell deaktivierte Pflicht-Mods müssen vor dem Start wieder aktiviert
   werden; sie werden nicht doppelt installiert.
-- Für Minecraft 26.3 mit Fabric, Forge oder NeoForge öffnet `F8` das FourMods-Menü;
-  im Pause-Menü gibt es ebenfalls einen FourMods-Button. Zoom (Taste C halten)
+- Für Minecraft 26.3 mit Fabric, Forge oder NeoForge öffnet `F8` das ZeroClient-Menü;
+  im Pause-Menü gibt es ebenfalls einen ZeroClient-Button. Zoom (Taste C halten)
   und FPS Display steuern die vorhandenen Launcher-Funktionen. Unter
   „Settings → Advanced client options“ sind weiterhin Zoom, Smooth Chat,
   Hurtcam, FPS-Anzeige, ein farbwechselnder Blockrand und ein persönlicher
@@ -357,10 +357,10 @@ Kopieren muss Minecraft für das Profil geschlossen werden. Verknüpfungen im
 Spielordner werden nicht verfolgt; stattdessen wird das Kopieren mit einer
 Meldung abgebrochen.
 
-## FourMods Ingame-Menü
+## ZeroClient Ingame-Menü
 
-Im Spiel öffnet `F8` das native FourMods-Menü; alternativ gibt es im
-Pause-Menü den Button „FourMods“. Kategorien, Suche, Favoriten, Modul-Schalter,
+Im Spiel öffnet `F8` das native ZeroClient-Menü; alternativ gibt es im
+Pause-Menü den Button „ZeroClient“. Kategorien, Suche, Favoriten, Modul-Schalter,
 Slider, Dropdown-Auswahl und reduzierte Animationen werden pro Minecraft-Instanz
 in `config\fourmods.properties` gespeichert. `ESC` schließt das Menü, und die
 Schaltfläche oben rechts kann es einklappen oder schließen. Zoom und FPS Display
@@ -368,7 +368,7 @@ steuern vorhandene Launcher-Funktionen; weitere Module sind gekennzeichnete
 Beispiele und ändern derzeit keine Spielmechanik.
 
 Mit Fabric öffnet `F6` das ZERO CLIENT Schnellmenü. Es bietet einen Screenshot,
-den Chat und das FourMods-Menü; im Pause-Menü gibt es ebenfalls einen Schnellmenü-Button.
+den Chat und das ZeroClient-Menü; im Pause-Menü gibt es ebenfalls einen Schnellmenü-Button.
 
 Unter „Cosmetics“ lassen sich clientseitige Tanz-Emotes (`Dance`, `Wave`) und
 ein violettes ZERO CLIENT-Cape auswählen. Die Auswahl wird pro Instanz

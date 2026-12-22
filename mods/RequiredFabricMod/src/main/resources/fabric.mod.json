@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "polskalauncher_required",
   "version": "0.9.0",
-  "name": "FourMods",
-  "description": "FourMods-Ingame-GUI, Client-Module und optionale Discord-Spieler-Badges.",
+  "name": "ZeroClient",
+  "description": "ZeroClient-Ingame-GUI, Client-Module und optionale Discord-Spieler-Badges.",
   "environment": "client",
   "mixins": ["polskalauncher.mixins.json"],
   "depends": {

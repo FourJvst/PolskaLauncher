@@ -54,7 +54,7 @@ public final class FourModsConfigTest {
             check(invalid.error() != null, "invalid config is surfaced");
             check(!invalid.enabled(fullbright), "invalid config uses safe default");
             check(!invalid.save(), "invalid config is not overwritten");
-            System.out.println("FourMods settings, bounds, persistence and invalid-config checks passed.");
+            System.out.println("ZeroClient settings, bounds, persistence and invalid-config checks passed.");
         } finally {
             try (var files = Files.walk(root)) {
                 for (Path path : files.sorted(java.util.Comparator.reverseOrder()).toList())

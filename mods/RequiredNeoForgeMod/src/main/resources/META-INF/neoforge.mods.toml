@@ -3,8 +3,8 @@ license="All Rights Reserved"
 [[mods]]
 modId="polskalauncher_required"
 version="0.9.0"
-displayName="FourMods"
-description="FourMods-Ingame-GUI, Client-Module und optionale Discord-Spieler-Badges."
+displayName="ZeroClient"
+description="ZeroClient-Ingame-GUI, Client-Module und optionale Discord-Spieler-Badges."
 
 [[mixins]]
 config="polskalauncher.mixins.json"

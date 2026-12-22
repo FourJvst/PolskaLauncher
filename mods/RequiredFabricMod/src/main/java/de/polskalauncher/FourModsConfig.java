@@ -74,7 +74,7 @@ public final class FourModsConfig {
                 values.load(reader);
                 validateProperties();
             } catch (IOException | IllegalArgumentException exception) {
-                error = "FourMods-Einstellungen konnten nicht geladen werden: " + exception.getMessage();
+                error = "ZeroClient-Einstellungen konnten nicht geladen werden: " + exception.getMessage();
                 loadFailed = true;
                 LOGGER.error(error, exception);
             }
@@ -87,7 +87,7 @@ public final class FourModsConfig {
 
     public static Module module(String id) {
         return MODULES.stream().filter(module -> module.id().equals(id)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Unbekanntes FourMods-Modul: " + id));
+                .orElseThrow(() -> new IllegalArgumentException("Unbekanntes ZeroClient-Modul: " + id));
     }
 
     public boolean enabled(Module module) {
@@ -173,13 +173,13 @@ public final class FourModsConfig {
             Files.createDirectories(path.getParent());
             temporary = Files.createTempFile(path.getParent(), "fourmods-", ".tmp");
             try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                values.store(writer, "FourMods settings");
+                values.store(writer, "ZeroClient settings");
             }
             Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
             error = null;
             return true;
         } catch (IOException exception) {
-            error = "FourMods-Einstellungen konnten nicht gespeichert werden: " + exception.getMessage();
+            error = "ZeroClient-Einstellungen konnten nicht gespeichert werden: " + exception.getMessage();
             LOGGER.error(error, exception);
             return false;
         } finally {
@@ -187,7 +187,7 @@ public final class FourModsConfig {
                 try {
                     Files.deleteIfExists(temporary);
                 } catch (IOException exception) {
-                    LOGGER.warn("Temporäre FourMods-Datei konnte nicht entfernt werden: {}", temporary, exception);
+                    LOGGER.warn("Temporäre ZeroClient-Datei konnte nicht entfernt werden: {}", temporary, exception);
                 }
             }
         }

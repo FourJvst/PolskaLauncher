@@ -37,7 +37,7 @@ public final class QuickMenuScreen extends Screen {
 
         drawAction(graphics, left, top + 82, panelWidth, "Screenshot aufnehmen", mouseX, mouseY);
         drawAction(graphics, left, top + 128, panelWidth, "ZERO CLIENT Chat (F7)", mouseX, mouseY);
-        drawAction(graphics, left, top + 174, panelWidth, "FourMods Einstellungen (F8)", mouseX, mouseY);
+        drawAction(graphics, left, top + 174, panelWidth, "ZeroClient Einstellungen (F8)", mouseX, mouseY);
         graphics.text(font, "F6 · Menü     ESC · Schließen", left + 22, top + panelHeight - 24, MUTED);
     }
 
