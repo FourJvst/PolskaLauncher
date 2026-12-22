@@ -8,6 +8,19 @@ internal enum ModLoader
     NeoForge
 }
 
+internal enum LauncherTheme
+{
+    Violet,
+    Ocean,
+    Forest
+}
+
+internal enum LauncherIntroAnimation
+{
+    Fade,
+    None
+}
+
 internal sealed class LauncherProfile
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -25,12 +38,17 @@ internal sealed class LauncherState
 {
     public List<LauncherProfile> Profiles { get; set; } = [];
     public List<FavoriteServer> FavoriteServers { get; set; } = [];
+    public List<string> RecentProfileIds { get; set; } = [];
     public string? ActiveProfileId { get; set; }
     public bool ShowGameConsole { get; set; }
     public bool ShowDiscordActivity { get; set; }
     public bool ShowDiscordServer { get; set; }
     public bool StartWithWindows { get; set; }
     public bool StartFullscreen { get; set; }
+    public bool MinimizeOnGameStart { get; set; }
+    public string? CustomBackgroundPath { get; set; }
+    public LauncherTheme Theme { get; set; } = LauncherTheme.Violet;
+    public LauncherIntroAnimation IntroAnimation { get; set; } = LauncherIntroAnimation.Fade;
 }
 
 internal sealed class ProfileStore

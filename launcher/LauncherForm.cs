@@ -13,13 +13,49 @@ namespace MinecraftClient;
 
 internal sealed class LauncherForm : Form
 {
-    private static readonly Color CanvasColor = Color.FromArgb(4, 5, 10);
-    private static readonly Color SidebarColor = Color.FromArgb(7, 8, 15);
-    private static readonly Color CardColor = Color.FromArgb(13, 14, 24);
-    private static readonly Color MutedColor = Color.FromArgb(148, 143, 160);
-    private static readonly Color AccentColor = Color.FromArgb(139, 53, 255);
-    private static readonly Color AccentSoftColor = Color.FromArgb(44, 24, 74);
-    private static readonly Color BlueAccentColor = Color.FromArgb(173, 105, 255);
+    private static LauncherTheme _currentTheme = LauncherTheme.Violet;
+    private static Color CanvasColor => _currentTheme switch
+    {
+        LauncherTheme.Ocean => Color.FromArgb(4, 7, 12),
+        LauncherTheme.Forest => Color.FromArgb(4, 9, 7),
+        _ => Color.FromArgb(4, 5, 10)
+    };
+    private static Color SidebarColor => _currentTheme switch
+    {
+        LauncherTheme.Ocean => Color.FromArgb(7, 12, 20),
+        LauncherTheme.Forest => Color.FromArgb(8, 17, 13),
+        _ => Color.FromArgb(7, 8, 15)
+    };
+    private static Color CardColor => _currentTheme switch
+    {
+        LauncherTheme.Ocean => Color.FromArgb(12, 19, 29),
+        LauncherTheme.Forest => Color.FromArgb(14, 26, 20),
+        _ => Color.FromArgb(13, 14, 24)
+    };
+    private static Color MutedColor => _currentTheme switch
+    {
+        LauncherTheme.Ocean => Color.FromArgb(145, 157, 174),
+        LauncherTheme.Forest => Color.FromArgb(150, 170, 158),
+        _ => Color.FromArgb(148, 143, 160)
+    };
+    internal static Color AccentColor => _currentTheme switch
+    {
+        LauncherTheme.Ocean => Color.FromArgb(48, 145, 245),
+        LauncherTheme.Forest => Color.FromArgb(50, 190, 125),
+        _ => Color.FromArgb(139, 53, 255)
+    };
+    private static Color AccentSoftColor => _currentTheme switch
+    {
+        LauncherTheme.Ocean => Color.FromArgb(20, 42, 68),
+        LauncherTheme.Forest => Color.FromArgb(20, 52, 39),
+        _ => Color.FromArgb(44, 24, 74)
+    };
+    internal static Color BlueAccentColor => _currentTheme switch
+    {
+        LauncherTheme.Ocean => Color.FromArgb(125, 190, 255),
+        LauncherTheme.Forest => Color.FromArgb(135, 225, 175),
+        _ => Color.FromArgb(173, 105, 255)
+    };
 
     private readonly ProfileStore _profileStore = new();
     private readonly SkinLibrary _skinLibrary = new();
@@ -57,8 +93,15 @@ internal sealed class LauncherForm : Form
     private readonly CheckBox _showDiscordActivity = new();
     private readonly CheckBox _showDiscordServer = new();
     private readonly CheckBox _startWithWindows = new();
+    private readonly CheckBox _minimizeOnGameStart = new();
     private readonly ComboBox _startMode = new();
+    private readonly ComboBox _themeSelector = new();
+    private readonly ComboBox _introAnimationSelector = new();
     private readonly Label _discordStatus = new();
+    private readonly Label _releaseTitle = new();
+    private readonly TextBox _releaseNotes = new();
+    private readonly Button _releasePageButton = new();
+    private PlayStagePanel? _playStage;
     private DiscordPresence? _discordPresence;
     private int _discordGeneration;
     private readonly Dictionary<Guid, (string Version, long Started)> _runningGames = [];
@@ -90,6 +133,8 @@ internal sealed class LauncherForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         _state = _profileStore.Load();
         _state.FavoriteServers ??= [];
+        _state.RecentProfileIds ??= [];
+        _currentTheme = _state.Theme;
         WindowState = _state.StartFullscreen ? FormWindowState.Maximized : FormWindowState.Normal;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.ResizeRedraw, true);
@@ -103,7 +148,7 @@ internal sealed class LauncherForm : Form
         Load += async (_, _) => await InitializeAsync();
         Shown += async (_, _) => await CheckForLauncherUpdateAsync();
 
-        if (SystemInformation.UIEffectsEnabled)
+        if (_state.IntroAnimation == LauncherIntroAnimation.Fade && SystemInformation.UIEffectsEnabled)
         {
             Opacity = 0.08;
             _introTimer.Tick += (_, _) => AnimateOpening();
@@ -143,7 +188,23 @@ internal sealed class LauncherForm : Form
         });
         try
         {
-            var result = await LauncherUpdater.CheckAndDownloadAsync(_closing.Token, progress: progress);
+            var result = await LauncherUpdater.CheckAndDownloadAsync(
+                _closing.Token, progress: progress, releaseFound: ShowReleaseNotes);
+            if (result == LauncherUpdateResult.NotApplicable && _releasePageButton.Tag is null)
+            {
+                try
+                {
+                    ShowReleaseNotes(await LauncherUpdater.GetLatestReleaseAsync(_closing.Token));
+                }
+                catch (Exception exception) when (exception is HttpRequestException or IOException or
+                                                   InvalidDataException or System.Text.Json.JsonException or
+                                                   TaskCanceledException)
+                {
+                    Trace.TraceWarning("Release-Änderungen konnten nicht geladen werden: {0}", exception.Message);
+                    _releaseTitle.Text = "Release-Änderungen nicht verfügbar";
+                    _releaseNotes.Text = "Die GitHub-Releaseinformationen konnten nicht geladen werden.";
+                }
+            }
             if (result == LauncherUpdateResult.Ready && !IsDisposed)
             {
                 if (window is { IsDisposed: false }) window.ShowCompleted();
@@ -161,6 +222,11 @@ internal sealed class LauncherForm : Form
             Trace.TraceWarning("Launcher-Update: {0}", exception.Message);
             if (!IsDisposed && !_closing.IsCancellationRequested)
             {
+                if (_releasePageButton.Tag is null)
+                {
+                    _releaseTitle.Text = "Release-Änderungen nicht verfügbar";
+                    _releaseNotes.Text = "Die GitHub-Releaseinformationen konnten nicht geladen werden.";
+                }
                 if (window is { IsDisposed: false }) window.ShowFailure(exception.Message);
                 SetStatus("Launcher-Update konnte nicht geprüft oder heruntergeladen werden.");
             }
@@ -168,6 +234,35 @@ internal sealed class LauncherForm : Form
         finally
         {
             finished = true;
+        }
+    }
+
+    private void ShowReleaseNotes(LauncherUpdater.ReleaseInfo release)
+    {
+        if (IsDisposed || Disposing) return;
+        _releaseTitle.Text = string.IsNullOrWhiteSpace(release.Name)
+            ? $"ZERO CLIENT {release.Version.ToString(3)}"
+            : release.Name;
+        string notes = release.Body?.Trim() ?? "";
+        if (notes.Length == 0) notes = "Für diese Version wurden keine Änderungsnotizen bereitgestellt.";
+        if (notes.Length > 8000) notes = notes[..7997].TrimEnd() + "...";
+        _releaseNotes.Text = notes;
+        _releasePageButton.Tag = release.ReleasePageUrl;
+        _releasePageButton.Enabled = true;
+    }
+
+    private void OpenReleasePage()
+    {
+        if (_releasePageButton.Tag is not Uri uri) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or
+                                           System.ComponentModel.Win32Exception or
+                                           UnauthorizedAccessException)
+        {
+            ShowError("Release-Seite konnte nicht geöffnet werden", exception);
         }
     }
 
@@ -473,6 +568,7 @@ internal sealed class LauncherForm : Form
             Dock = DockStyle.Fill,
             Margin = new Padding(0, 0, 0, 14)
         };
+        _playStage = stage;
         var stageLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -654,7 +750,7 @@ internal sealed class LauncherForm : Form
     {
         var page = _pages["info"];
         AddPageHeading(page, "Info", "Über ZERO CLIENT und die verwendeten Dienste.");
-        var card = CreateCard(360);
+        var card = CreateCard(520);
         card.Dock = DockStyle.Fill;
         card.Margin = new Padding(8);
         card.Padding = new Padding(24);
@@ -662,14 +758,17 @@ internal sealed class LauncherForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 5,
+            RowCount = 8,
             BackColor = CardColor
         };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         layout.Controls.Add(CardCaption("ZERO CLIENT", 0, 0), 0, 0);
         layout.Controls.Add(new Label
         {
@@ -689,6 +788,28 @@ internal sealed class LauncherForm : Form
             ForeColor = MutedColor,
             Dock = DockStyle.Fill
         }, 0, 3);
+        _releaseTitle.Text = "Release-Änderungen werden geladen …";
+        _releaseTitle.ForeColor = BlueAccentColor;
+        _releaseTitle.Font = new Font("Segoe UI Semibold", 10, FontStyle.Bold);
+        _releaseTitle.Dock = DockStyle.Fill;
+        layout.Controls.Add(_releaseTitle, 0, 4);
+        _releaseNotes.Multiline = true;
+        _releaseNotes.ReadOnly = true;
+        _releaseNotes.ScrollBars = ScrollBars.Vertical;
+        _releaseNotes.BorderStyle = BorderStyle.FixedSingle;
+        _releaseNotes.BackColor = Color.FromArgb(18, 16, 28);
+        _releaseNotes.ForeColor = Color.White;
+        _releaseNotes.Font = new Font("Segoe UI", 9);
+        _releaseNotes.Dock = DockStyle.Fill;
+        _releaseNotes.Text = "Die neuesten Änderungen werden abgerufen.";
+        layout.Controls.Add(_releaseNotes, 0, 5);
+        _releasePageButton.Text = "Release im Browser öffnen";
+        _releasePageButton.Dock = DockStyle.Fill;
+        _releasePageButton.Margin = new Padding(0, 6, 0, 0);
+        _releasePageButton.Enabled = false;
+        StyleButton(_releasePageButton, isPrimary: false);
+        _releasePageButton.Click += (_, _) => OpenReleasePage();
+        layout.Controls.Add(_releasePageButton, 0, 6);
         var crashHelp = new Button
         {
             Text = "Crash-Hilfe für aktives Profil",
@@ -697,7 +818,7 @@ internal sealed class LauncherForm : Form
         };
         StyleButton(crashHelp, isPrimary: false);
         crashHelp.Click += (_, _) => AnalyzeProfileCrash();
-        layout.Controls.Add(crashHelp, 0, 4);
+        layout.Controls.Add(crashHelp, 0, 7);
         card.Controls.Add(layout);
         page.Controls.Add(card);
     }
@@ -748,7 +869,7 @@ internal sealed class LauncherForm : Form
         listCaption.Dock = DockStyle.Fill;
         var listDescription = new Label
         {
-            Text = "Jedes Profil hat einen eigenen Spielordner und eigene Mods.",
+            Text = "Jedes Profil hat eigene Mods. Zuletzt gestartete Profile erscheinen zuerst.",
             ForeColor = MutedColor,
             Dock = DockStyle.Fill
         };
@@ -1456,7 +1577,76 @@ internal sealed class LauncherForm : Form
         _discordStatus.Text = "Discord-Aktivität ausgeschaltet.";
         discordLayout.Controls.Add(_discordStatus, 0, 5);
         discordCard.Controls.Add(discordLayout);
-        columns.Controls.Add(discordCard, 1, 0);
+
+        var appearanceCard = CreateCard(260);
+        appearanceCard.Dock = DockStyle.Fill;
+        appearanceCard.Margin = new Padding(0);
+        appearanceCard.Controls.Add(CardCaption("AUSSEHEN & STARTEN", 22, 16));
+        appearanceCard.Controls.Add(new Label
+        {
+            Text = "Theme (wird nach Neustart aktiv)",
+            ForeColor = MutedColor,
+            Location = new Point(22, 44),
+            AutoSize = true
+        });
+        _themeSelector.DropDownStyle = ComboBoxStyle.DropDownList;
+        _themeSelector.Items.AddRange(["Violett", "Ozean", "Wald"]);
+        _themeSelector.Location = new Point(22, 64);
+        _themeSelector.Size = new Size(200, 28);
+        _themeSelector.SelectedIndexChanged += (_, _) => SaveThemeSetting();
+        appearanceCard.Controls.Add(_themeSelector);
+        var chooseBackground = new Button
+        {
+            Text = "Hintergrund auswählen",
+            Location = new Point(22, 100),
+            Size = new Size(210, 36)
+        };
+        StyleButton(chooseBackground, isPrimary: false);
+        chooseBackground.Click += (_, _) => ChooseLauncherBackground();
+        appearanceCard.Controls.Add(chooseBackground);
+        var resetBackground = new Button
+        {
+            Text = "Zurücksetzen",
+            Location = new Point(242, 100),
+            Size = new Size(150, 36)
+        };
+        StyleButton(resetBackground, isPrimary: false);
+        resetBackground.Click += (_, _) => ResetLauncherBackground();
+        appearanceCard.Controls.Add(resetBackground);
+        appearanceCard.Controls.Add(new Label
+        {
+            Text = "Startanimation",
+            ForeColor = MutedColor,
+            Location = new Point(22, 145),
+            AutoSize = true
+        });
+        _introAnimationSelector.DropDownStyle = ComboBoxStyle.DropDownList;
+        _introAnimationSelector.Items.AddRange(["Sanftes Einblenden", "Keine"]);
+        _introAnimationSelector.Location = new Point(22, 165);
+        _introAnimationSelector.Size = new Size(240, 28);
+        _introAnimationSelector.SelectedIndexChanged += (_, _) => SaveIntroAnimationSetting();
+        appearanceCard.Controls.Add(_introAnimationSelector);
+        _minimizeOnGameStart.Text = "Launcher beim Minecraft-Start minimieren";
+        _minimizeOnGameStart.ForeColor = Color.White;
+        _minimizeOnGameStart.Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold);
+        _minimizeOnGameStart.Location = new Point(22, 205);
+        _minimizeOnGameStart.Size = new Size(370, 30);
+        _minimizeOnGameStart.CheckedChanged += (_, _) => SaveMinimizeOnGameStart();
+        appearanceCard.Controls.Add(_minimizeOnGameStart);
+
+        var settingsRightColumn = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = CanvasColor,
+            Margin = new Padding(0)
+        };
+        settingsRightColumn.RowStyles.Add(new RowStyle(SizeType.Absolute, 300));
+        settingsRightColumn.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        settingsRightColumn.Controls.Add(discordCard, 0, 0);
+        settingsRightColumn.Controls.Add(appearanceCard, 0, 1);
+        columns.Controls.Add(settingsRightColumn, 1, 0);
     }
 
     private void SaveDiscordServerSetting()
@@ -1485,6 +1675,189 @@ internal sealed class LauncherForm : Form
         SetStatus(_state.ShowDiscordServer
             ? "Serveranzeige für den nächsten Minecraft-26.3-Start mit Mod-Loader aktiviert."
             : "Serveranzeige ausgeschaltet.");
+    }
+
+    private void SaveMinimizeOnGameStart()
+    {
+        if (_refreshingSettings) return;
+        bool previous = _state.MinimizeOnGameStart;
+        _state.MinimizeOnGameStart = _minimizeOnGameStart.Checked;
+        try
+        {
+            _profileStore.Save(_state);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           InvalidDataException or System.Text.Json.JsonException)
+        {
+            _state.MinimizeOnGameStart = previous;
+            _refreshingSettings = true;
+            _minimizeOnGameStart.Checked = previous;
+            _refreshingSettings = false;
+            ShowError("Einstellung konnte nicht gespeichert werden", exception);
+            return;
+        }
+        SetStatus(_state.MinimizeOnGameStart
+            ? "Der Launcher wird beim nächsten Minecraft-Start minimiert."
+            : "Automatisches Minimieren ausgeschaltet.");
+    }
+
+    private void SaveThemeSetting()
+    {
+        if (_refreshingSettings || _themeSelector.SelectedIndex < 0) return;
+        LauncherTheme previous = _state.Theme;
+        _state.Theme = (LauncherTheme)_themeSelector.SelectedIndex;
+        try
+        {
+            _profileStore.Save(_state);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           InvalidDataException or System.Text.Json.JsonException)
+        {
+            _state.Theme = previous;
+            _refreshingSettings = true;
+            _themeSelector.SelectedIndex = (int)previous;
+            _refreshingSettings = false;
+            ShowError("Theme konnte nicht gespeichert werden", exception);
+            return;
+        }
+        SetStatus("Theme gespeichert. Es wird beim nächsten Launcher-Start angewendet.");
+    }
+
+    private void SaveIntroAnimationSetting()
+    {
+        if (_refreshingSettings || _introAnimationSelector.SelectedIndex < 0) return;
+        LauncherIntroAnimation previous = _state.IntroAnimation;
+        _state.IntroAnimation = (LauncherIntroAnimation)_introAnimationSelector.SelectedIndex;
+        try
+        {
+            _profileStore.Save(_state);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           InvalidDataException or System.Text.Json.JsonException)
+        {
+            _state.IntroAnimation = previous;
+            _refreshingSettings = true;
+            _introAnimationSelector.SelectedIndex = (int)previous;
+            _refreshingSettings = false;
+            ShowError("Startanimation konnte nicht gespeichert werden", exception);
+            return;
+        }
+        SetStatus("Startanimation gespeichert. Sie gilt beim nächsten Launcher-Start.");
+    }
+
+    private void ChooseLauncherBackground()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Launcher-Hintergrund auswählen",
+            Filter = "Bilder|*.png;*.jpg;*.jpeg;*.bmp;*.gif|PNG|*.png|JPEG|*.jpg;*.jpeg|Bitmap|*.bmp|GIF|*.gif",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        string? previous = _state.CustomBackgroundPath;
+        try
+        {
+            if (_playStage is null) throw new InvalidOperationException("Die Startseite ist nicht bereit.");
+            _playStage.SetBackground(dialog.FileName);
+            string storedPath = CopyBackgroundToStorage(dialog.FileName);
+            _playStage.SetBackground(storedPath);
+            _state.CustomBackgroundPath = storedPath;
+            _profileStore.Save(_state);
+            SetStatus("Launcher-Hintergrund geändert.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidDataException or OutOfMemoryException or InvalidOperationException or
+                                           System.Runtime.InteropServices.ExternalException or
+                                           System.Text.Json.JsonException)
+        {
+            _state.CustomBackgroundPath = previous;
+            if (_playStage is not null)
+            {
+                try
+                {
+                    _playStage.SetBackground(previous);
+                }
+                catch (Exception restoreException) when (restoreException is IOException or
+                                                           UnauthorizedAccessException or ArgumentException or
+                                                           InvalidDataException or OutOfMemoryException or
+                                                           System.Runtime.InteropServices.ExternalException)
+                {
+                    Trace.TraceWarning("Vorheriger Launcher-Hintergrund konnte nicht wiederhergestellt werden: {0}",
+                        restoreException.Message);
+                    _playStage.SetBackground(null);
+                }
+            }
+            ShowError("Hintergrund konnte nicht geändert werden", exception);
+        }
+    }
+
+    private string CopyBackgroundToStorage(string sourcePath)
+    {
+        string extension = Path.GetExtension(sourcePath).ToLowerInvariant();
+        if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif"))
+            throw new InvalidDataException("Dieses Bildformat wird nicht unterstützt.");
+        string directory = Path.Combine(_profileStore.RootDirectory, "Appearance");
+        Directory.CreateDirectory(directory);
+        string destination = Path.Combine(directory, "launcher-background" + extension);
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.Copy(sourcePath, temporary);
+            File.Move(temporary, destination, true);
+            return destination;
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+            {
+                try
+                {
+                    File.Delete(temporary);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    Trace.TraceWarning("Temporäres Hintergrundbild konnte nicht entfernt werden: {0}",
+                        exception.Message);
+                }
+            }
+        }
+    }
+
+    private void ResetLauncherBackground()
+    {
+        string? previous = _state.CustomBackgroundPath;
+        try
+        {
+            if (_playStage is null) throw new InvalidOperationException("Die Startseite ist nicht bereit.");
+            _playStage.SetBackground(null);
+            _state.CustomBackgroundPath = null;
+            _profileStore.Save(_state);
+            SetStatus("Standardhintergrund wiederhergestellt.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           InvalidOperationException or System.Text.Json.JsonException)
+        {
+            _state.CustomBackgroundPath = previous;
+            if (_playStage is not null)
+            {
+                try
+                {
+                    _playStage.SetBackground(previous);
+                }
+                catch (Exception restoreException) when (restoreException is IOException or
+                                                           UnauthorizedAccessException or ArgumentException or
+                                                           InvalidDataException or OutOfMemoryException or
+                                                           System.Runtime.InteropServices.ExternalException)
+                {
+                    Trace.TraceWarning("Vorheriger Launcher-Hintergrund konnte nicht wiederhergestellt werden: {0}",
+                        restoreException.Message);
+                    _playStage.SetBackground(null);
+                }
+            }
+            ShowError("Hintergrund konnte nicht zurückgesetzt werden", exception);
+        }
     }
 
     private void StopServerBridges()
@@ -1737,10 +2110,13 @@ internal sealed class LauncherForm : Form
         {
             _state = _profileStore.Load();
             _state.FavoriteServers ??= [];
+            _state.RecentProfileIds ??= [];
             if (_state.Profiles is null)
             {
                 throw new InvalidDataException("Die Profildatei enthält keine gültige Profilliste.");
             }
+            if (!Enum.IsDefined(_state.Theme) || !Enum.IsDefined(_state.IntroAnimation))
+                throw new InvalidDataException("Die Profildatei enthält ungültige Darstellungseinstellungen.");
             if (_state.FavoriteServers.Any(server => server is null ||
                     string.IsNullOrWhiteSpace(server.Name) || server.Name.Length > 40 ||
                     server.Name.Any(char.IsControl) ||
@@ -1763,6 +2139,9 @@ internal sealed class LauncherForm : Form
             _showDiscordServer.Checked = _state.ShowDiscordServer;
             _startWithWindows.Checked = _state.StartWithWindows;
             _startMode.SelectedIndex = _state.StartFullscreen ? 1 : 0;
+            _minimizeOnGameStart.Checked = _state.MinimizeOnGameStart;
+            _themeSelector.SelectedIndex = (int)_state.Theme;
+            _introAnimationSelector.SelectedIndex = (int)_state.IntroAnimation;
             _refreshingSettings = false;
             _showGameConsole.Enabled = true;
             _showDiscordActivity.Enabled = true;
@@ -1810,6 +2189,12 @@ internal sealed class LauncherForm : Form
             {
                 throw new InvalidDataException("Die Profildatei enthält doppelte Profilkennungen.");
             }
+            _state.RecentProfileIds = _state.RecentProfileIds
+                .Where(id => !string.IsNullOrWhiteSpace(id) &&
+                             _state.Profiles.Any(profile => profile.Id == id))
+                .Distinct(StringComparer.Ordinal)
+                .Take(8)
+                .ToList();
 
             if (_state.Profiles.Select(profile => profile.Name)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -1829,6 +2214,23 @@ internal sealed class LauncherForm : Form
             }
 
             _profileStore.Save(_state);
+            if (!string.IsNullOrWhiteSpace(_state.CustomBackgroundPath))
+            {
+                try
+                {
+                    _playStage?.SetBackground(_state.CustomBackgroundPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                                   ArgumentException or InvalidDataException or OutOfMemoryException or
+                                                   System.Runtime.InteropServices.ExternalException)
+                {
+                    Trace.TraceWarning("Launcher-Hintergrund konnte nicht geladen werden: {0}", exception.Message);
+                    MessageBox.Show(this,
+                        "Das gespeicherte Hintergrundbild konnte nicht geladen werden. Der Standardhintergrund bleibt aktiv.\n\n" +
+                        exception.Message,
+                        "Hintergrundbild", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
             RefreshProfiles();
             SetStatus($"{_versions.Count} Release-Versionen verfügbar.");
         }
@@ -2116,6 +2518,8 @@ internal sealed class LauncherForm : Form
             long gameStarted = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             _runningGames.Add(gameId, (profile.MinecraftVersion, gameStarted));
             _runningGameProfiles.Add(gameId, profile.Id);
+            RecordRecentProfile(profile.Id);
+            if (_state.MinimizeOnGameStart) WindowState = FormWindowState.Minimized;
             UpdateModToggle();
             if (serverBridge is not null) _serverBridges.Add(gameId, serverBridge);
             if (badgeBridge is not null) _badgeBridges.Add(gameId, badgeBridge);
@@ -2694,7 +3098,9 @@ internal sealed class LauncherForm : Form
         }
 
         string? previousActiveId = _state.ActiveProfileId;
+        List<string> previousRecentProfiles = _state.RecentProfileIds.ToList();
         _state.Profiles.Remove(profile);
+        _state.RecentProfileIds.RemoveAll(id => id == profile.Id);
         _state.ActiveProfileId = _state.Profiles[0].Id;
         try
         {
@@ -2703,6 +3109,7 @@ internal sealed class LauncherForm : Form
         catch (Exception exception)
         {
             _state.Profiles.Add(profile);
+            _state.RecentProfileIds = previousRecentProfiles;
             _state.ActiveProfileId = previousActiveId;
             ShowError("Profil konnte nicht gelöscht werden", exception);
             return;
@@ -2759,19 +3166,56 @@ internal sealed class LauncherForm : Form
         SetStatus($"Aktives Profil: {profile.Name}.");
     }
 
+    private void RecordRecentProfile(string profileId)
+    {
+        List<string> previous = _state.RecentProfileIds.ToList();
+        _state.RecentProfileIds.RemoveAll(id => id == profileId);
+        _state.RecentProfileIds.Insert(0, profileId);
+        if (_state.RecentProfileIds.Count > 8)
+            _state.RecentProfileIds.RemoveRange(8, _state.RecentProfileIds.Count - 8);
+        try
+        {
+            _profileStore.Save(_state);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           InvalidDataException or System.Text.Json.JsonException)
+        {
+            _state.RecentProfileIds = previous;
+            ShowError("Zuletzt gespielte Profile konnten nicht gespeichert werden", exception);
+            return;
+        }
+        RefreshProfiles();
+    }
+
+    private List<LauncherProfile> GetProfilesByRecency()
+    {
+        var recentOrder = _state.RecentProfileIds
+            .Select((id, index) => (id, index))
+            .ToDictionary(item => item.id, item => item.index, StringComparer.Ordinal);
+        return _state.Profiles
+            .Select((profile, index) => (profile, index))
+            .OrderBy(item => recentOrder.TryGetValue(item.profile.Id, out int recentIndex)
+                ? recentIndex
+                : int.MaxValue)
+            .ThenBy(item => item.index)
+            .Select(item => item.profile)
+            .ToList();
+    }
+
     private void RefreshProfiles()
     {
         _refreshingProfiles = true;
         _profileSelector.Items.Clear();
         _profileList.Items.Clear();
-        foreach (var profile in _state.Profiles)
+        List<LauncherProfile> profiles = GetProfilesByRecency();
+        foreach (var profile in profiles)
         {
             LoadProfileIcon(profile);
             _profileSelector.Items.Add(profile);
             _profileList.Items.Add(profile);
         }
 
-        int activeIndex = _state.Profiles.FindIndex(profile => profile.Id == _state.ActiveProfileId);
+        int activeIndex = profiles.FindIndex(profile => profile.Id == _state.ActiveProfileId);
         if (activeIndex >= 0)
         {
             _profileSelector.SelectedIndex = activeIndex;
@@ -3746,10 +4190,10 @@ internal sealed class LauncherForm : Form
         button.FlatAppearance.BorderSize = isPrimary ? 0 : 1;
         button.FlatAppearance.BorderColor = Color.FromArgb(64, 51, 84);
         button.FlatAppearance.MouseOverBackColor = isPrimary
-            ? Color.FromArgb(158, 80, 255)
+            ? ControlPaint.Light(AccentColor, 0.18f)
             : Color.FromArgb(49, 45, 63);
         button.FlatAppearance.MouseDownBackColor = isPrimary
-            ? Color.FromArgb(105, 39, 216)
+            ? ControlPaint.Dark(AccentColor, 0.18f)
             : Color.FromArgb(25, 23, 35);
         button.BackColor = isPrimary ? AccentColor : Color.FromArgb(17, 29, 22);
         button.ForeColor = Color.White;
@@ -3759,8 +4203,8 @@ internal sealed class LauncherForm : Form
 
     private static void StyleActionButton(Button button, bool isPrimary)
     {
-        Color normal = isPrimary ? Color.FromArgb(139, 53, 255) : Color.FromArgb(35, 32, 45);
-        Color hover = isPrimary ? Color.FromArgb(158, 80, 255) : Color.FromArgb(49, 45, 63);
+        Color normal = isPrimary ? AccentColor : Color.FromArgb(35, 32, 45);
+        Color hover = isPrimary ? ControlPaint.Light(AccentColor, 0.18f) : Color.FromArgb(49, 45, 63);
         button.FlatStyle = FlatStyle.Flat;
         button.FlatAppearance.BorderSize = 0;
         button.FlatAppearance.MouseOverBackColor = hover;
@@ -4008,15 +4452,19 @@ internal sealed class LaunchButton : Button
         shape.CloseFigure();
 
         bool active = Enabled || IsLaunching;
-        Color start = active ? Color.FromArgb(158, 80, 255) : Color.FromArgb(49, 45, 63);
-        Color end = active ? Color.FromArgb(105, 39, 216) : Color.FromArgb(35, 32, 45);
+        Color start = active ? ControlPaint.Light(LauncherForm.AccentColor, 0.18f) : Color.FromArgb(49, 45, 63);
+        Color end = active ? ControlPaint.Dark(LauncherForm.AccentColor, 0.18f) : Color.FromArgb(35, 32, 45);
         if (Enabled && _hovered)
         {
-            start = _pressed ? Color.FromArgb(105, 39, 216) : Color.FromArgb(181, 112, 255);
+            start = _pressed
+                ? LauncherForm.AccentColor
+                : ControlPaint.Light(LauncherForm.AccentColor, 0.3f);
         }
         using var background = new LinearGradientBrush(bounds, start, end, 0f);
         g.FillPath(background, shape);
-        using var border = new Pen(active ? Color.FromArgb(165, 181, 112, 255) : Color.FromArgb(70, 64, 84));
+        using var border = new Pen(active
+            ? Color.FromArgb(165, LauncherForm.BlueAccentColor)
+            : Color.FromArgb(70, 64, 84));
         g.DrawPath(border, shape);
 
         Color contentColor = active ? Color.White : Color.FromArgb(154, 146, 160);
@@ -4107,7 +4555,7 @@ internal sealed class ActivityStrip : Control
         int left = (int)(position * (Width + segmentWidth)) - segmentWidth;
         using var brush = new LinearGradientBrush(
             new Rectangle(left, 0, segmentWidth, Height),
-            Color.FromArgb(105, 39, 216), Color.FromArgb(181, 112, 255), 0f);
+            LauncherForm.AccentColor, LauncherForm.BlueAccentColor, 0f);
         e.Graphics.FillRectangle(brush, left, 0, segmentWidth, Height);
     }
 
@@ -4123,7 +4571,7 @@ internal sealed class ActivityStrip : Control
 
 internal sealed class PlayStagePanel : Panel
 {
-    private readonly Image _background;
+    private Image _background;
 
     public PlayStagePanel()
     {
@@ -4137,7 +4585,32 @@ internal sealed class PlayStagePanel : Panel
         using Stream stream = typeof(LauncherForm).Assembly.GetManifestResourceStream(
             "MinecraftClient.Assets.LauncherBackground.jpg") ??
             throw new InvalidOperationException("Das eingebettete Launcher-Hintergrundbild fehlt.");
-        return Image.FromStream(stream);
+        using var source = Image.FromStream(stream);
+        return new Bitmap(source);
+    }
+
+    public void SetBackground(string? path)
+    {
+        Image next;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            next = LoadBackground();
+        }
+        else
+        {
+            var file = new FileInfo(path);
+            if (file.Length > 32L * 1024 * 1024)
+                throw new InvalidDataException("Das Hintergrundbild darf höchstens 32 MB groß sein.");
+            using var source = Image.FromFile(path);
+            if (source.Width > 8192 || source.Height > 8192 ||
+                (long)source.Width * source.Height > 64_000_000)
+                throw new InvalidDataException("Die Auflösung des Hintergrundbilds ist zu groß.");
+            next = new Bitmap(source);
+        }
+        var previous = _background;
+        _background = next;
+        previous.Dispose();
+        Invalidate();
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
@@ -4167,8 +4640,14 @@ internal sealed class PlayStagePanel : Panel
         using var overlay = new SolidBrush(Color.FromArgb(90, 3, 2, 12));
         g.FillRectangle(overlay, ClientRectangle);
         g.Restore(graphicsState);
-        using var border = new Pen(Color.FromArgb(95, 139, 53, 255));
+        using var border = new Pen(Color.FromArgb(95, LauncherForm.AccentColor));
         g.DrawPath(border, shape);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _background.Dispose();
+        base.Dispose(disposing);
     }
 }
 

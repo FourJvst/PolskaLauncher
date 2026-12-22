@@ -9,9 +9,12 @@ Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
 - Profile als ZIP exportieren und importieren; Spielwelten werden nur auf Wunsch geteilt.
 - Automatische, begrenzte Sicherungspunkte für Mods und Einstellungen mit Profil-Rollback.
 - Spielzeit je Profil erfassen und in der Launcher-Übersicht anzeigen.
+- Zuletzt gestartete Profile in der Profilübersicht nach vorne sortieren.
+- Launcher beim Minecraft-Start optional minimieren.
+- Aktuelle Release-Änderungen direkt im Info-Bereich des Launchers lesen.
 
 - ZERO CLIENT-Branding in Launcher-Oberfläche, Fenstername, Statusmeldungen und Assets.
-- Individueller Launcher-Hintergrund mit dem bereitgestellten ZERO CLIENT Artwork.
+- Drei Launcher-Farbschemata, eigenes Hintergrundbild und wählbare Startanimation.
 - Automatische Windows-Startup-Option sowie Vollbild-/Normalmodus.
 - Ingame-Freundeschat mit Online-Status und Server-Beitritt für bestätigte Freunde.
 - Lokale Crash-Hilfe, die den letzten Crash-Report oder das Spiel-Log nach Mod-Hinweisen durchsucht.
@@ -40,13 +43,16 @@ gelöscht und neu erstellt werden.
 ZERO CLIENT ist ein moderner Windows-Desktop-Launcher für Minecraft Java
 Edition auf Basis von CmlLib.Core.
 
-Die Spielansicht bietet eine dunkle Navigation mit leuchtend grünen Akzenten,
+Die Spielansicht bietet eine dunkle Navigation mit leuchtenden Akzenten,
 eine gestaltete Startfläche und Schnellzugriffe auf Profile, Mods und Skins. Das aktive Profil wird mit
 Minecraft-Version und Mod-Loader angezeigt. Während der Spielvorbereitung
 animiert sich die Startschaltfläche; der Laufbalken zeigt Aktivität, keinen
 geschätzten Fortschritt.
-Beim Öffnen blendet sich der Launcher sanft ein, sofern Windows-Oberflächen-
-effekte aktiviert sind. Das Laden läuft dabei im Hintergrund weiter.
+Das Startbild, die Farbschemata und die Einblendanimation lassen sich in den
+Einstellungen anpassen. Farbschemata und Startanimation werden nach einem
+Neustart angewendet; ein eigenes Hintergrundbild wird sofort übernommen.
+Beim Öffnen blendet sich der Launcher standardmäßig sanft ein, sofern Windows-
+Oberflächeneffekte aktiviert sind.
 Das Design orientiert sich an einer HTML-Vorlage; simulierte Funktionen und
 Beispieldaten aus der Vorlage werden nicht als echte Launcher-Funktionen angezeigt.
 Beim Vergrößern oder Maximieren nutzt die Ansicht den verfügbaren Platz;
@@ -73,8 +79,9 @@ Startknopf und Skinmodell bleiben dabei in einer gut bedienbaren Größe.
   Sicherungspunkte enthalten Mods, Konfigurationen, Ressourcen,
   Shader und Profilversion, aber keine Spielwelten. Im Profilbereich lässt
   sich ein Stand wiederherstellen; vorher wird der aktuelle Stand gesichert.
-- Spielzeit wird pro Profil beim Beenden des Minecraft-Prozesses gespeichert
-  und in der Profilübersicht angezeigt.
+- Spielzeit wird aktuell lokal pro Profil beim Beenden des Minecraft-Prozesses
+  gespeichert und in der Profilübersicht angezeigt. Die Kontosynchronisierung
+  wird in einer späteren Phase ergänzt.
 - Lokale `.jar`-Mods einem einzelnen Profil hinzufügen, daraus entfernen oder
   den Mods-Ordner öffnen. In der Mod-Liste können sie für den nächsten Start
   aktiviert und deaktiviert werden; deaktivierte Dateien erhalten die Endung

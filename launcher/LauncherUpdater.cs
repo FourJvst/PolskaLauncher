@@ -20,19 +20,21 @@ internal static class LauncherUpdater
     private static readonly HttpClient Client = CreateClient();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    internal sealed record ReleaseInfo(Version Version, Uri DownloadUrl, long Size, string Digest);
+    internal sealed record ReleaseInfo(
+        Version Version, Uri DownloadUrl, long Size, string Digest, string? Name, string? Body, Uri ReleasePageUrl);
     private sealed record PendingUpdate(string Version);
 
     public static async Task<LauncherUpdateResult> CheckAndDownloadAsync(
         CancellationToken cancellation, HttpClient? client = null, string? executable = null,
         Version? currentVersion = null, string? storageRoot = null,
-        IProgress<LauncherUpdateProgress>? progress = null)
+        IProgress<LauncherUpdateProgress>? progress = null, Action<ReleaseInfo>? releaseFound = null)
     {
         executable ??= SingleFileExecutable();
         if (executable is null) return LauncherUpdateResult.NotApplicable;
         currentVersion ??= CurrentVersion();
         client ??= Client;
         var release = await GetLatestReleaseAsync(client, cancellation);
+        releaseFound?.Invoke(release);
         if (release.Version <= currentVersion) return LauncherUpdateResult.UpToDate;
 
         progress?.Report(new LauncherUpdateProgress(release.Version, 0, release.Size));
@@ -193,8 +195,14 @@ internal static class LauncherUpdater
             asset.Digest is null || !Regex.IsMatch(asset.Digest, @"\Asha256:[0-9a-fA-F]{64}\z") ||
             !Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || !IsExpectedAssetUrl(uri, release.Tag!))
             throw new InvalidDataException("Die GitHub-Release-Datei oder ihr SHA-256-Wert ist ungültig.");
-        return new ReleaseInfo(version!, uri, asset.Size, asset.Digest[7..].ToUpperInvariant());
+        Version parsedVersion = version!;
+        var releasePageUrl = new Uri($"https://github.com/{Repository}/releases/tag/v{parsedVersion.ToString(3)}");
+        return new ReleaseInfo(parsedVersion, uri, asset.Size, asset.Digest[7..].ToUpperInvariant(),
+            release.Name, release.Body, releasePageUrl);
     }
+
+    internal static Task<ReleaseInfo> GetLatestReleaseAsync(CancellationToken cancellation) =>
+        GetLatestReleaseAsync(Client, cancellation);
 
     internal static async Task DownloadAsync(HttpClient client, ReleaseInfo release, string destination,
         CancellationToken cancellation, IProgress<LauncherUpdateProgress>? progress = null)
@@ -376,6 +384,8 @@ internal static class LauncherUpdater
     private sealed class GitHubRelease
     {
         [JsonPropertyName("tag_name")] public string? Tag { get; set; }
+        public string? Name { get; set; }
+        public string? Body { get; set; }
         public bool? Draft { get; set; }
         public bool? Prerelease { get; set; }
         public GitHubAsset?[]? Assets { get; set; }
