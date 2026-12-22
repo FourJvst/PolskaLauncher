@@ -124,6 +124,9 @@ internal sealed class LauncherForm : Form
     private readonly ComboBox _startMode = new();
     private readonly ComboBox _themeSelector = new();
     private readonly ComboBox _introAnimationSelector = new();
+    private readonly TextBox _javaPath = new();
+    private readonly Button _chooseJavaButton = new();
+    private readonly Button _automaticJavaButton = new();
     private readonly Label _discordStatus = new();
     private readonly Label _homeProfileValue = new();
     private readonly Label _homeVersionValue = new();
@@ -924,7 +927,7 @@ internal sealed class LauncherForm : Form
         _homeProfileValue.Text = profile?.Name ?? "No profile selected";
         _homeVersionValue.Text = profile is null
             ? "Create a profile to get started."
-            : $"Minecraft {profile.MinecraftVersion}  ·  {profile.Loader}";
+            : $"Minecraft {profile.MinecraftVersion}  ·  {profile.Loader}  ·  {GetRamLabel(profile.MaximumRamMb)}";
         _homeModsValue.Text = $"{_modsList.Items.Count} installed mods";
         LauncherProfile? recent = GetProfilesByRecency().FirstOrDefault();
         _homeRecentValue.Text = recent is null
@@ -1905,6 +1908,7 @@ internal sealed class LauncherForm : Form
         var card = CreateCard(560);
         card.Dock = DockStyle.Fill;
         card.Margin = new Padding(0, 0, 14, 0);
+        card.AutoScroll = true;
         card.Controls.Add(CardCaption("SPIELKONSOLE", 22, 20));
         _showGameConsole.Text = "Konsole beim Minecraft-Start öffnen";
         _showGameConsole.ForeColor = Color.White;
@@ -1961,6 +1965,38 @@ internal sealed class LauncherForm : Form
         _startMode.Size = new Size(220, 28);
         _startMode.SelectedIndexChanged += (_, _) => SaveWindowModeSetting();
         card.Controls.Add(_startMode);
+
+        card.Controls.Add(CardCaption("JAVA-LAUFZEITUMGEBUNG", 22, 548));
+        _javaPath.ReadOnly = true;
+        _javaPath.PlaceholderText = "CmlLib wählt Java automatisch aus";
+        _javaPath.BackColor = SecondaryColor;
+        _javaPath.ForeColor = Color.White;
+        _javaPath.BorderStyle = BorderStyle.FixedSingle;
+        _javaPath.Location = new Point(22, 576);
+        _javaPath.Size = new Size(480, 30);
+        _javaPath.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        _javaPath.Text = _state.JavaPath ?? "";
+        card.Controls.Add(_javaPath);
+        _chooseJavaButton.Text = "Java auswählen";
+        _chooseJavaButton.Location = new Point(22, 614);
+        _chooseJavaButton.Size = new Size(145, 36);
+        StyleButton(_chooseJavaButton, false);
+        _chooseJavaButton.Click += (_, _) => SelectJavaExecutable();
+        card.Controls.Add(_chooseJavaButton);
+        _automaticJavaButton.Text = "Automatisch";
+        _automaticJavaButton.Location = new Point(175, 614);
+        _automaticJavaButton.Size = new Size(145, 36);
+        StyleButton(_automaticJavaButton, false);
+        _automaticJavaButton.Click += (_, _) => SaveJavaPathSetting(null);
+        card.Controls.Add(_automaticJavaButton);
+        card.Controls.Add(new Label
+        {
+            Text = "Optional. Ohne Auswahl verwendet CmlLib die passende Java-Version.",
+            ForeColor = MutedColor,
+            Location = new Point(22, 656),
+            Size = new Size(470, 32),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        });
         columns.Controls.Add(card, 0, 0);
 
         var discordCard = CreateCard(300);
@@ -2541,6 +2577,67 @@ internal sealed class LauncherForm : Form
         }
     }
 
+    private void SelectJavaExecutable()
+    {
+        string? currentDirectory = string.IsNullOrWhiteSpace(_state.JavaPath)
+            ? null
+            : Path.GetDirectoryName(_state.JavaPath);
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Java für Minecraft auswählen",
+            Filter = "Java-Programm (javaw.exe;java.exe)|javaw.exe;java.exe|Alle Dateien (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false,
+            FileName = string.IsNullOrWhiteSpace(_state.JavaPath)
+                ? ""
+                : Path.GetFileName(_state.JavaPath),
+            InitialDirectory = currentDirectory is not null && Directory.Exists(currentDirectory)
+                ? currentDirectory
+                : Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)
+        };
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            SaveJavaPathSetting(dialog.FileName);
+        }
+    }
+
+    private void SaveJavaPathSetting(string? path)
+    {
+        string? previous = _state.JavaPath;
+        try
+        {
+            string? selectedPath = string.IsNullOrWhiteSpace(path) ? null : Path.GetFullPath(path);
+            if (selectedPath is not null)
+            {
+                string fileName = Path.GetFileName(selectedPath);
+                if (!string.Equals(fileName, "java.exe", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(fileName, "javaw.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException("Wähle die Datei java.exe oder javaw.exe aus.");
+                }
+                if (!File.Exists(selectedPath))
+                {
+                    throw new FileNotFoundException("Die ausgewählte Java-Datei wurde nicht gefunden.", selectedPath);
+                }
+            }
+
+            _state.JavaPath = selectedPath;
+            _profileStore.Save(_state);
+            _javaPath.Text = selectedPath ?? "";
+            SetStatus(selectedPath is null
+                ? "CmlLib wählt Java automatisch aus."
+                : "Java-Pfad für Minecraft gespeichert.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           InvalidDataException or System.Text.Json.JsonException or
+                                           ArgumentException or NotSupportedException)
+        {
+            _state.JavaPath = previous;
+            _javaPath.Text = previous ?? "";
+            ShowError("Java-Einstellung konnte nicht gespeichert werden", exception);
+        }
+    }
+
     private async Task InitializeAsync()
     {
         SetBusy(true, "Lade Minecraft-Versionen und Profile …");
@@ -2577,6 +2674,7 @@ internal sealed class LauncherForm : Form
             _showDiscordServer.Checked = _state.ShowDiscordServer;
             _startWithWindows.Checked = _state.StartWithWindows;
             _startMode.SelectedIndex = _state.StartFullscreen ? 1 : 0;
+            _javaPath.Text = _state.JavaPath ?? "";
             _minimizeOnGameStart.Checked = _state.MinimizeOnGameStart;
             _themeSelector.SelectedIndex = (int)_state.Theme;
             _introAnimationSelector.SelectedIndex = (int)_state.IntroAnimation;
@@ -2716,6 +2814,14 @@ internal sealed class LauncherForm : Form
             return;
         }
 
+        if (!string.IsNullOrWhiteSpace(_state.JavaPath) && !File.Exists(_state.JavaPath))
+        {
+            MessageBox.Show(this,
+                "Die ausgewählte Java-Datei ist nicht mehr verfügbar. Wähle in den Einstellungen eine andere Java-Version oder aktiviere die automatische Auswahl.",
+                "Java nicht gefunden", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
         var profile = GetActiveProfile();
         if (profile is null)
         {
@@ -2826,13 +2932,17 @@ internal sealed class LauncherForm : Form
             }
 
             SetStatus($"Installiere bzw. starte Minecraft {versionToLaunch} …");
-            var process = await launcher.InstallAndBuildProcessAsync(
-                versionToLaunch,
-                new MLaunchOption
-                {
-                    Session = _session,
-                    MaximumRamMb = profile.MaximumRamMb > 0 ? profile.MaximumRamMb : 4096
-                });
+            var launchOptions = new MLaunchOption
+            {
+                Session = _session,
+                MaximumRamMb = profile.MaximumRamMb > 0 ? profile.MaximumRamMb : 4096
+            };
+            if (!string.IsNullOrWhiteSpace(_state.JavaPath))
+            {
+                launchOptions.JavaPath = _state.JavaPath;
+            }
+
+            var process = await launcher.InstallAndBuildProcessAsync(versionToLaunch, launchOptions);
             if (joinServer is { } endpoint)
                 process.StartInfo.Arguments += endpoint.ToLaunchArguments();
             if (RequiredLauncherMod.AppliesTo(profile))
@@ -4954,6 +5064,8 @@ internal sealed class LauncherForm : Form
         _heroLaunchButton.Enabled = _launchButton.Enabled;
         _homeLaunchButton.Enabled = _launchButton.Enabled;
         _loginButton.Enabled = !busy;
+        _chooseJavaButton.Enabled = !busy;
+        _automaticJavaButton.Enabled = !busy;
         _profileSelector.Enabled = !busy;
         _profileList.Enabled = !busy;
         UpdateModToggle();
