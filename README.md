@@ -376,19 +376,14 @@ Text `[Copy]`. Erst nach einem Klick auf `[Copy]` wird das gerade erstellte
 Bild in die Windows-Zwischenablage kopiert; anschließend kannst du es mit
 Strg+V in einem Chat oder Bildbearbeitungsprogramm einfügen.
 
-## Freunde & Privat-Chat
+## ZERO CLIENT Chat
 
-Der Launcher besitzt unter „Freunde“ eine gemeinsame Freundeliste und
-Privatnachrichten. Nach der Microsoft-Anmeldung können Minecraft-Spieler per
-Spielername hinzugefügt, Anfragen angenommen oder abgelehnt und Nachrichten
-mit Freunden ausgetauscht werden. Die Nachrichten werden alle fünf Sekunden
-aktualisiert.
-
-Im Minecraft-Client ist derselbe Chat über den Pause-Menü-Button „Freunde“
-erreichbar. Die Mod verwendet das angemeldete Minecraft-Konto und synchronisiert
-Freunde sowie Nachrichten mit dem Launcher. Die Server-Endpunkte
-`/friends/*` und `/chat/*` sind im Badge-Dienst implementiert und benötigen
-eine veröffentlichte Version des `badge-server`-Dienstes.
+Freunde und Privatnachrichten sind nur im Spiel verfügbar, nicht mehr im
+Launcher. In Minecraft 26.3 mit Fabric öffnet F7 den Chat-Overlay; alternativ
+gibt es im Pause-Menü die Schaltfläche „Chat“. Der Chat verwendet das
+angemeldete Minecraft-Konto, unterstützt Freundschaftsanfragen und
+Direktnachrichten und aktualisiert sich alle fünf Sekunden. Dafür muss der
+Chat-Dienst mit den Endpunkten `/friends/*` und `/chat/*` erreichbar sein.
 
 Für jedes neue Release:
 

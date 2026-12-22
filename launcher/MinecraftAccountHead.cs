@@ -12,37 +12,9 @@ internal static class MinecraftAccountHead
         Timeout = TimeSpan.FromSeconds(10)
     };
     private static readonly Uri ProfileEndpoint = new("https://api.minecraftservices.com/minecraft/profile");
-    private static readonly Uri FriendHeadEndpoint = new("https://mc-heads.net/avatar/");
 
     internal static Task<Bitmap> LoadAsync(string accessToken, CancellationToken cancellationToken) =>
         LoadAsync(Client, accessToken, cancellationToken);
-
-    internal static Task<Bitmap> LoadFriendAsync(string uuid, CancellationToken cancellationToken) =>
-        LoadFriendAsync(Client, uuid, cancellationToken);
-
-    internal static async Task<Bitmap> LoadFriendAsync(
-        HttpClient client, string uuid, CancellationToken cancellationToken)
-    {
-        if (!System.Text.RegularExpressions.Regex.IsMatch(uuid, @"\A[a-f0-9]{32}\z"))
-            throw new InvalidDataException("Die Minecraft-Spieler-UUID ist ungültig.");
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(15));
-        using var response = await client.GetAsync(
-            new Uri(FriendHeadEndpoint, $"{uuid}/96"), HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-        response.EnsureSuccessStatusCode();
-        byte[] bytes = await ReadLimitedAsync(response.Content, 512 * 1024, timeout.Token);
-        if (bytes.Length < 24 ||
-            !bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
-            !bytes.AsSpan(12, 4).SequenceEqual("IHDR"u8))
-            throw new InvalidDataException("Der Minecraft-Skin-Avatar ist keine gültige PNG-Datei.");
-
-        using var stream = new MemoryStream(bytes);
-        using var image = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
-        if (image.RawFormat.Guid != ImageFormat.Png.Guid)
-            throw new InvalidDataException("Der Minecraft-Skin-Avatar ist keine PNG-Datei.");
-        return new Bitmap(image);
-    }
 
     internal static async Task<Bitmap> LoadAsync(HttpClient client, string accessToken, CancellationToken cancellationToken)
     {

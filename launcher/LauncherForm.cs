@@ -46,22 +46,6 @@ internal sealed class LauncherForm : Form
     private readonly LaunchButton _launchButton = new();
     private readonly Button _heroLaunchButton = new();
     private readonly Button _loginButton = new();
-    private readonly TextBox _friendName = new();
-    private readonly TextBox _friendSearch = new();
-    private readonly FlowLayoutPanel _friendsPanel = new();
-    private readonly FlowLayoutPanel _friendRequestsPanel = new();
-    private readonly FlowLayoutPanel _homeFriendsPanel = new();
-    private readonly ChatHistoryControl _chatHistory = new();
-    private readonly TextBox _chatInput = new();
-    private readonly Label _chatPartnerLabel = new();
-    private readonly Label _onlineFriendsLabel = new();
-    private readonly PictureBox _friendProfileHead = new();
-    private readonly Label _friendProfileName = new();
-    private readonly Label _friendProfileStatus = new();
-    private readonly Label _friendProfileActivity = new();
-    private readonly Button _friendProfileMessage = new();
-    private readonly Button _friendProfileRemove = new();
-    private readonly System.Windows.Forms.Timer _chatTimer = new() { Interval = 5000 };
     private readonly System.Windows.Forms.Timer _pageTimer = new() { Interval = 16 };
     private readonly Stopwatch _pageClock = new();
     private Panel? _transitionPage;
@@ -92,14 +76,6 @@ internal sealed class LauncherForm : Form
     private bool _refreshingProfiles;
     private bool _refreshingSettings;
     private bool _refreshingSkinLibrary;
-    private BadgeService? _chatService;
-    private bool _chatBusy;
-    private long _chatCursor;
-    private string? _selectedFriendUuid;
-    private string? _selectedFriendName;
-    private readonly List<BadgeService.ChatMessage> _chatMessages = [];
-    private readonly Dictionary<string, Bitmap> _friendHeadCache = [];
-    private readonly Dictionary<string, Task<Bitmap>> _friendHeadTasks = [];
     private bool _busy;
 
     public LauncherForm()
@@ -204,11 +180,8 @@ internal sealed class LauncherForm : Form
             _loginButton.Image?.Dispose();
             foreach (var icon in _profileIcons.Values) icon.Dispose();
             _profileIcons.Clear();
-            foreach (var head in _friendHeadCache.Values) head.Dispose();
-            _friendHeadCache.Clear();
             _accountToolTip.Dispose();
             _introTimer.Dispose();
-            _chatTimer.Dispose();
             _pageTimer.Dispose();
             _discordPresence?.Dispose();
             StopServerBridges();
@@ -352,7 +325,7 @@ internal sealed class LauncherForm : Form
         header.Controls.Add(search, 1, 0);
 
         var pageHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14) };
-        foreach (var name in new[] { "play", "profiles", "servers", "mods", "packs", "skins", "chat", "settings", "info" })
+        foreach (var name in new[] { "play", "profiles", "servers", "mods", "packs", "skins", "settings", "info" })
         {
             var page = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = CanvasColor };
             _pages.Add(name, page);
@@ -424,7 +397,6 @@ internal sealed class LauncherForm : Form
             "mods" => "▦",
             "packs" => "◇",
             "skins" => "◉",
-            "chat" => "☻",
             "settings" => "⚙",
             _ => "•"
         };
@@ -468,7 +440,6 @@ internal sealed class LauncherForm : Form
         BuildModsPage();
         BuildPacksPage();
         BuildSkinsPage();
-        BuildChatPage();
         BuildSettingsPage();
         BuildInfoPage();
         NavigateTo("play");
@@ -505,13 +476,12 @@ internal sealed class LauncherForm : Form
         var stageLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
+            ColumnCount = 1,
             RowCount = 1,
             BackColor = Color.Transparent,
             Padding = new Padding(26, 18, 26, 18)
         };
-        stageLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 72));
-        stageLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
+        stageLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         stageLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var heroText = new TableLayoutPanel
@@ -520,7 +490,7 @@ internal sealed class LauncherForm : Form
             BackColor = Color.Transparent,
             ColumnCount = 1,
             RowCount = 9,
-            Margin = new Padding(0, 0, 14, 0)
+            Margin = new Padding(0)
         };
         heroText.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         heroText.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
@@ -586,7 +556,7 @@ internal sealed class LauncherForm : Form
         _heroLaunchButton.Margin = new Padding(0, 4, 0, 4);
         _heroLaunchButton.MaximumSize = new Size(206, 0);
         _heroLaunchButton.Enabled = false;
-        StyleChatButton(_heroLaunchButton, true);
+        StyleActionButton(_heroLaunchButton, true);
         _heroLaunchButton.Click += async (_, _) => await LaunchSelectedProfileAsync();
         launchArea.Controls.Add(_heroLaunchButton, 0, 0);
 
@@ -602,7 +572,6 @@ internal sealed class LauncherForm : Form
         heroText.Controls.Add(_progressBar, 0, 7);
         stageLayout.Controls.Add(heroText, 0, 0);
 
-        stageLayout.Controls.Add(CreateHomeFriendsPanel(), 1, 0);
         stage.Controls.Add(stageLayout);
         dashboard.Controls.Add(stage, 0, 0);
 
@@ -681,40 +650,6 @@ internal sealed class LauncherForm : Form
         page.Controls.Add(dashboard);
     }
 
-    private CardPanel CreateHomeFriendsPanel()
-    {
-        var card = CreateChatCard();
-        card.Margin = new Padding(0);
-        var layout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3,
-            Padding = new Padding(16),
-            BackColor = CardColor
-        };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-
-        var caption = CardCaption("FREUNDE", 0, 0);
-        caption.Dock = DockStyle.Fill;
-        layout.Controls.Add(caption, 0, 0);
-        ConfigureFriendPanel(_homeFriendsPanel);
-        layout.Controls.Add(_homeFriendsPanel, 0, 1);
-        var add = new Button
-        {
-            Text = "+   Freund hinzufügen",
-            Dock = DockStyle.Fill,
-            Margin = new Padding(0, 4, 0, 0)
-        };
-        StyleChatButton(add, false);
-        add.Click += (_, _) => NavigateTo("chat");
-        layout.Controls.Add(add, 0, 2);
-        card.Controls.Add(layout);
-        return card;
-    }
-
     private void BuildInfoPage()
     {
         var page = _pages["info"];
@@ -738,13 +673,13 @@ internal sealed class LauncherForm : Form
         layout.Controls.Add(CardCaption("ZERO CLIENT", 0, 0), 0, 0);
         layout.Controls.Add(new Label
         {
-            Text = "Minecraft Java Edition mit modernen Profilen, Mod-Management und integriertem Freundes-Chat.",
+            Text = "Minecraft Java Edition mit modernen Profilen und Mod-Management.",
             ForeColor = Color.White,
             Dock = DockStyle.Fill
         }, 0, 1);
         layout.Controls.Add(new Label
         {
-            Text = "Die Funktionen für Freunde und Spieler-Badges benötigen eine aktive Internetverbindung.",
+            Text = "Spieler-Badges benötigen eine aktive Internetverbindung.",
             ForeColor = MutedColor,
             Dock = DockStyle.Fill
         }, 0, 2);
@@ -1369,840 +1304,6 @@ internal sealed class LauncherForm : Form
         controlsLayout.Controls.Add(skinPrivacy, 0, 8);
         controlsCard.Controls.Add(controlsLayout);
         columns.Controls.Add(controlsCard, 1, 0);
-    }
-
-    private void BuildChatPage()
-    {
-        var page = _pages["chat"];
-        AddPageHeading(page, "Freunde", "Schreibe privat und verwalte deine Minecraft-Freunde.");
-
-        var layout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 3,
-            RowCount = 1,
-            Padding = new Padding(8),
-            BackColor = CanvasColor
-        };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 286));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 252));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-        var friendsCard = CreateChatCard();
-        var friendsLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 6,
-            Padding = new Padding(18),
-            BackColor = CardColor
-        };
-        friendsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
-        friendsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        friendsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 126));
-        friendsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        friendsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        friendsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
-
-        var friendsTop = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = CardColor,
-            Padding = new Padding(0)
-        };
-        var friendsCaption = CardCaption("FREUNDE", 0, 0);
-        friendsCaption.Location = new Point(0, 2);
-        friendsCaption.AutoSize = true;
-        _onlineFriendsLabel.Text = "0 online";
-        _onlineFriendsLabel.ForeColor = Color.FromArgb(75, 229, 130);
-        _onlineFriendsLabel.Font = new Font("Segoe UI", 8);
-        _onlineFriendsLabel.Location = new Point(170, 2);
-        _onlineFriendsLabel.AutoSize = true;
-        _onlineFriendsLabel.TextAlign = ContentAlignment.MiddleRight;
-        friendsCaption.Controls.Add(_onlineFriendsLabel);
-        friendsTop.Controls.Add(friendsCaption);
-
-        _friendSearch.PlaceholderText = "Suche nach Freunden...";
-        _friendSearch.Visible = true;
-        _friendSearch.BorderStyle = BorderStyle.FixedSingle;
-        _friendSearch.BackColor = Color.FromArgb(24, 22, 34);
-        _friendSearch.ForeColor = Color.White;
-        _friendSearch.Font = new Font("Segoe UI", 9);
-        _friendSearch.Location = new Point(0, 38);
-        _friendSearch.Size = new Size(250, 34);
-        _friendSearch.TextChanged += (_, _) => FilterFriends();
-        friendsTop.Controls.Add(_friendSearch);
-        friendsLayout.Controls.Add(friendsTop, 0, 0);
-
-        var addLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 1,
-            Margin = new Padding(0),
-            BackColor = CardColor
-        };
-        addLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        addLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
-        addLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        _friendName.PlaceholderText = "Minecraft-Spielername";
-        _friendName.Dock = DockStyle.Fill;
-        _friendName.Margin = new Padding(0, 4, 8, 4);
-        addLayout.Controls.Add(_friendName, 0, 0);
-        var addFriend = new Button { Text = "Hinzufügen", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
-        StyleChatButton(addFriend, true);
-        addFriend.Click += async (_, _) => await AddFriendAsync();
-        addLayout.Controls.Add(addFriend, 1, 0);
-        var requestsCaption = CardCaption("ANFRAGEN", 0, 0);
-        requestsCaption.Dock = DockStyle.Fill;
-        friendsLayout.Controls.Add(requestsCaption, 0, 1);
-        ConfigureFriendPanel(_friendRequestsPanel);
-        friendsLayout.Controls.Add(_friendRequestsPanel, 0, 2);
-
-        var friendListCaption = CardCaption("DEINE FREUNDE", 0, 0);
-        friendListCaption.Dock = DockStyle.Fill;
-        friendsLayout.Controls.Add(friendListCaption, 0, 3);
-        ConfigureFriendPanel(_friendsPanel);
-        friendsLayout.Controls.Add(_friendsPanel, 0, 4);
-        friendsLayout.Controls.Add(addLayout, 0, 5);
-        friendsCard.Controls.Add(friendsLayout);
-
-        var chatCard = CreateChatCard();
-        chatCard.Margin = new Padding(0);
-        var chatLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 4,
-            Padding = new Padding(18),
-            BackColor = CardColor
-        };
-        chatLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        chatLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-        chatLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        chatLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
-        var chatCaption = CardCaption("CHAT", 0, 0);
-        chatCaption.Dock = DockStyle.Fill;
-        chatLayout.Controls.Add(chatCaption, 0, 0);
-        _chatPartnerLabel.Text = "Wähle einen Freund";
-        _chatPartnerLabel.ForeColor = BlueAccentColor;
-        _chatPartnerLabel.Font = new Font("Segoe UI Semibold", 11, FontStyle.Bold);
-        _chatPartnerLabel.Dock = DockStyle.Fill;
-        chatLayout.Controls.Add(_chatPartnerLabel, 0, 1);
-        _chatHistory.BorderStyle = BorderStyle.None;
-        _chatHistory.BackColor = Color.FromArgb(25, 22, 35);
-        _chatHistory.ForeColor = Color.White;
-        _chatHistory.Dock = DockStyle.Fill;
-        _chatHistory.Margin = new Padding(0, 6, 0, 8);
-        chatLayout.Controls.Add(_chatHistory, 0, 2);
-        var inputLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 3,
-            RowCount = 1,
-            Margin = new Padding(0),
-            BackColor = CardColor
-        };
-        inputLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        inputLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
-        inputLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 94));
-        inputLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        _chatInput.PlaceholderText = "Nachricht schreiben...";
-        _chatInput.Dock = DockStyle.Fill;
-        _chatInput.Margin = new Padding(0, 4, 8, 4);
-        inputLayout.Controls.Add(_chatInput, 0, 0);
-        var emoji = new Button { Text = "☺", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 8, 4) };
-        StyleChatButton(emoji, false);
-        var emojiMenu = new ContextMenuStrip();
-        foreach (string symbol in new[] { "🙂", "😂", "❤", "🔥", "👍", "🎮" })
-        {
-            emojiMenu.Items.Add(symbol, null, (_, _) =>
-            {
-                _chatInput.SelectedText = symbol;
-                _chatInput.Focus();
-            });
-        }
-        emoji.Click += (_, _) => emojiMenu.Show(emoji, 0, emoji.Height);
-        inputLayout.Controls.Add(emoji, 1, 0);
-        var send = new Button { Text = "Senden", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
-        StyleChatButton(send, true);
-        send.Click += async (_, _) => await SendChatAsync();
-        inputLayout.Controls.Add(send, 2, 0);
-        chatLayout.Controls.Add(inputLayout, 0, 3);
-        chatCard.Controls.Add(chatLayout);
-        _chatInput.KeyDown += async (_, e) =>
-        {
-            if (e.KeyCode == Keys.Enter)
-            {
-                e.SuppressKeyPress = true;
-                await SendChatAsync();
-            }
-        };
-
-        layout.Controls.Add(friendsCard, 0, 0);
-        layout.Controls.Add(chatCard, 1, 0);
-        layout.Controls.Add(CreateProfileCard(), 2, 0);
-        page.Controls.Add(layout);
-        _chatTimer.Tick += async (_, _) => await RefreshChatAsync();
-    }
-
-    private CardPanel CreateProfileCard()
-    {
-        var card = CreateChatCard();
-        card.Margin = new Padding(0);
-        var layout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 8,
-            Padding = new Padding(18),
-            BackColor = CardColor
-        };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-        var caption = CardCaption("PROFIL", 0, 0);
-        caption.Dock = DockStyle.Fill;
-        layout.Controls.Add(caption, 0, 0);
-        _friendProfileHead.SizeMode = PictureBoxSizeMode.Zoom;
-        _friendProfileHead.BackColor = Color.FromArgb(20, 18, 30);
-        _friendProfileHead.Size = new Size(112, 112);
-        _friendProfileHead.Anchor = AnchorStyles.None;
-        var headPanel = new Panel { Dock = DockStyle.Fill };
-        headPanel.Controls.Add(_friendProfileHead);
-        _friendProfileHead.Left = (headPanel.Width - _friendProfileHead.Width) / 2;
-        _friendProfileHead.Top = 10;
-        headPanel.Resize += (_, _) =>
-        {
-            _friendProfileHead.Left = (headPanel.Width - _friendProfileHead.Width) / 2;
-        };
-        layout.Controls.Add(headPanel, 0, 1);
-
-        _friendProfileName.Text = "Freund auswählen";
-        _friendProfileName.ForeColor = Color.White;
-        _friendProfileName.Font = new Font("Segoe UI Semibold", 12, FontStyle.Bold);
-        _friendProfileName.TextAlign = ContentAlignment.MiddleCenter;
-        _friendProfileName.Dock = DockStyle.Fill;
-        _friendProfileName.Margin = new Padding(0, 2, 0, 0);
-        layout.Controls.Add(_friendProfileName, 0, 2);
-        _friendProfileStatus.Text = "Kein Freund ausgewählt";
-        _friendProfileStatus.ForeColor = MutedColor;
-        _friendProfileStatus.TextAlign = ContentAlignment.MiddleCenter;
-        _friendProfileStatus.Dock = DockStyle.Fill;
-        _friendProfileStatus.Margin = new Padding(0, 0, 0, 4);
-        layout.Controls.Add(_friendProfileStatus, 0, 3);
-
-        _friendProfileMessage.Text = "Nachricht senden";
-        StyleChatButton(_friendProfileMessage, true);
-        _friendProfileMessage.Dock = DockStyle.Fill;
-        _friendProfileMessage.Margin = new Padding(0, 4, 0, 4);
-        _friendProfileMessage.Enabled = false;
-        _friendProfileMessage.Click += (_, _) => FocusChatInput();
-        layout.Controls.Add(_friendProfileMessage, 0, 4);
-        var profileView = new Button { Text = "Profil ansehen", Dock = DockStyle.Fill };
-        StyleChatButton(profileView, false);
-        profileView.Margin = new Padding(0, 4, 0, 4);
-        profileView.Click += (_, _) => OpenSelectedFriendProfile();
-        layout.Controls.Add(profileView, 0, 5);
-        _friendProfileRemove.Text = "Freund entfernen";
-        StyleChatButton(_friendProfileRemove, false);
-        _friendProfileRemove.Dock = DockStyle.Fill;
-        _friendProfileRemove.Margin = new Padding(0, 4, 0, 4);
-        _friendProfileRemove.Enabled = false;
-        _friendProfileRemove.Click += async (_, _) => await RemoveSelectedFriendAsync();
-        layout.Controls.Add(_friendProfileRemove, 0, 6);
-
-        _friendProfileActivity.Text = "Letzte Aktivität";
-        _friendProfileActivity.ForeColor = MutedColor;
-        _friendProfileActivity.TextAlign = ContentAlignment.MiddleCenter;
-        _friendProfileActivity.Dock = DockStyle.Fill;
-        _friendProfileActivity.Margin = new Padding(0, 10, 0, 0);
-        layout.Controls.Add(_friendProfileActivity, 0, 7);
-        _friendProfileActivity.Font = new Font("Segoe UI", 8);
-        card.Controls.Add(layout);
-        return card;
-    }
-
-    private static CardPanel CreateChatCard() => new()
-    {
-        Dock = DockStyle.Fill,
-        Margin = new Padding(0, 0, 12, 0),
-        BackColor = CardColor,
-        GradientStartColor = Color.FromArgb(31, 28, 43),
-        GradientEndColor = Color.FromArgb(22, 20, 31),
-        BorderColor = Color.FromArgb(92, 53, 135)
-    };
-
-    private static TableLayoutPanel CreateChatCardLayout() => new()
-    {
-        Dock = DockStyle.Fill,
-        ColumnCount = 1,
-        RowCount = 3,
-        Padding = new Padding(18),
-        BackColor = CardColor
-    };
-
-    private static void ConfigureFriendPanel(FlowLayoutPanel panel)
-    {
-        panel.Dock = DockStyle.Fill;
-        panel.FlowDirection = FlowDirection.TopDown;
-        panel.WrapContents = false;
-        panel.AutoScroll = true;
-        panel.BackColor = CardColor;
-        panel.Padding = new Padding(0, 4, 0, 0);
-    }
-
-    private async Task EnsureChatServiceAsync()
-    {
-        if (_chatService is not null) return;
-        if (_session is null)
-            throw new InvalidOperationException("Bitte melde dich zuerst mit deinem Microsoft-Konto an.");
-        _chatService = await BadgeService.RegisterAsync(_session, _closing.Token);
-    }
-
-    private async Task LoadFriendHeadAsync(ChatFriend friend, PictureBox target)
-    {
-        try
-        {
-            if (!_friendHeadCache.TryGetValue(friend.Uuid, out Bitmap? head))
-            {
-                if (!_friendHeadTasks.TryGetValue(friend.Uuid, out Task<Bitmap>? task))
-                {
-                    task = MinecraftAccountHead.LoadFriendAsync(friend.Uuid, _closing.Token);
-                    _friendHeadTasks[friend.Uuid] = task;
-                }
-                head = await task;
-                _friendHeadCache[friend.Uuid] = head;
-            }
-            if (IsDisposed || Disposing || target.IsDisposed) return;
-            target.BeginInvoke(() =>
-            {
-                if (target.IsDisposed) return;
-                target.Image?.Dispose();
-                target.Image = new Bitmap(head);
-            });
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or
-                                           InvalidDataException or InvalidOperationException or
-                                           TaskCanceledException)
-        {
-            Trace.TraceWarning("Minecraft-Skin-Avatar: {0}", exception.Message);
-        }
-    }
-
-    private async Task RefreshChatAsync()
-    {
-        if (_chatBusy || IsDisposed || Disposing) return;
-        _chatBusy = true;
-        try
-        {
-            await EnsureChatServiceAsync();
-            var list = await _chatService!.GetFriendsAsync(_closing.Token);
-            var friends = (list.Friends ?? [])
-                .Where(friend => !string.IsNullOrWhiteSpace(friend.Uuid) &&
-                                 !string.IsNullOrWhiteSpace(friend.Username))
-                .Select(friend => new ChatFriend(
-                    friend.Uuid!, friend.Username!, friend.Online, friend.Server,
-                    ParseLastSeen(friend.LastSeen)))
-                .ToArray();
-            var requests = (list.Requests ?? [])
-                .Where(request => !string.IsNullOrWhiteSpace(request.Uuid) &&
-                                  !string.IsNullOrWhiteSpace(request.Username))
-                .Select(request => new ChatFriend(
-                    request.Uuid!, request.Username!, request.Online, request.Server,
-                    ParseLastSeen(request.LastSeen)))
-                .ToArray();
-
-            if (_selectedFriendUuid is not null &&
-                friends.All(friend => friend.Uuid != _selectedFriendUuid))
-            {
-                _selectedFriendUuid = null;
-                _selectedFriendName = null;
-            }
-
-            _friendsPanel.SuspendLayout();
-            _friendsPanel.Controls.Clear();
-            foreach (var friend in friends)
-                _friendsPanel.Controls.Add(CreateFriendCard(friend));
-            if (friends.Length == 0)
-                _friendsPanel.Controls.Add(CreateEmptyChatCard("Noch keine Freunde",
-                    "Sende oben eine Freundschaftsanfrage."));
-            _friendsPanel.ResumeLayout();
-
-            _homeFriendsPanel.SuspendLayout();
-            _homeFriendsPanel.Controls.Clear();
-            foreach (var friend in friends)
-                _homeFriendsPanel.Controls.Add(CreateHomeFriendCard(friend));
-            if (friends.Length == 0)
-                _homeFriendsPanel.Controls.Add(CreateEmptyChatCard("Noch keine Freunde",
-                    "Freunde findest du im Chat-Bereich."));
-            _homeFriendsPanel.ResumeLayout();
-            _onlineFriendsLabel.Text = $"{friends.Count(friend => friend.Online)} online";
-
-            _friendRequestsPanel.SuspendLayout();
-            _friendRequestsPanel.Controls.Clear();
-            foreach (var request in requests)
-                _friendRequestsPanel.Controls.Add(CreateFriendRequestCard(request));
-            if (requests.Length == 0)
-                _friendRequestsPanel.Controls.Add(CreateEmptyChatCard("Keine offenen Anfragen",
-                    "Neue Anfragen erscheinen hier."));
-            _friendRequestsPanel.ResumeLayout();
-
-            RefreshFriendCardSelection();
-            if (_selectedFriendUuid is not null)
-            {
-                var selected = friends.FirstOrDefault(friend => friend.Uuid == _selectedFriendUuid);
-                if (selected is not null)
-                    _selectedFriendName = selected.Name;
-            }
-            RefreshChatHistory();
-            RefreshProfileCard();
-
-            var messages = await _chatService.PollChatAsync(_chatCursor, _closing.Token);
-            foreach (var message in messages)
-            {
-                if (message.Id > _chatCursor) _chatCursor = message.Id;
-                if (!_chatMessages.Any(existing => existing.Id == message.Id))
-                    _chatMessages.Add(message);
-            }
-            RefreshChatHistory();
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or
-                                           UnauthorizedAccessException or InvalidDataException or
-                                           InvalidOperationException or System.Text.Json.JsonException or
-                                           TaskCanceledException)
-        {
-            SetStatus("Freundes-Chat konnte nicht aktualisiert werden.");
-            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
-        }
-        finally
-        {
-            _chatBusy = false;
-        }
-    }
-
-    private async Task AddFriendAsync()
-    {
-        string username = _friendName.Text.Trim();
-        try
-        {
-            await EnsureChatServiceAsync();
-            string state = await _chatService!.SendFriendRequestAsync(username, _closing.Token);
-            SetStatus(state == "friends" ? "Du bist bereits mit diesem Spieler befreundet." :
-                "Freundschaftsanfrage gesendet.");
-            _friendName.Clear();
-            await RefreshChatAsync();
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or
-                                           UnauthorizedAccessException or InvalidDataException or
-                                           InvalidOperationException or System.Text.Json.JsonException or
-                                           TaskCanceledException)
-        {
-            SetStatus("Freundschaftsanfrage konnte nicht gesendet werden.");
-            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
-        }
-    }
-
-    private async Task RespondToFriendRequestAsync(ChatFriend request, bool accept)
-    {
-        try
-        {
-            await EnsureChatServiceAsync();
-            if (accept) await _chatService!.AcceptFriendAsync(request.Uuid, _closing.Token);
-            else await _chatService!.RejectFriendAsync(request.Uuid, _closing.Token);
-            await RefreshChatAsync();
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or
-                                           UnauthorizedAccessException or InvalidDataException or
-                                           InvalidOperationException or System.Text.Json.JsonException or
-                                           TaskCanceledException)
-        {
-            SetStatus("Freundschaftsanfrage konnte nicht verarbeitet werden.");
-            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
-        }
-    }
-
-    private async Task SendChatAsync()
-    {
-        if (_selectedFriendUuid is null || _chatInput.Text.Trim().Length == 0) return;
-        string text = _chatInput.Text.Trim();
-        try
-        {
-            await EnsureChatServiceAsync();
-            string id = await _chatService!.SendChatAsync(_selectedFriendUuid, text, _closing.Token);
-            _chatInput.Clear();
-            if (long.TryParse(id, out long sentId) && sentId > _chatCursor)
-                _chatCursor = sentId - 1;
-            await RefreshChatAsync();
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or
-                                           UnauthorizedAccessException or InvalidDataException or
-                                           InvalidOperationException or System.Text.Json.JsonException or
-                                           TaskCanceledException)
-        {
-            SetStatus("Nachricht konnte nicht gesendet werden.");
-            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
-        }
-    }
-
-    private void SelectFriend(ChatFriend friend)
-    {
-        _selectedFriendUuid = friend.Uuid;
-        _selectedFriendName = friend.Name;
-        RefreshFriendCardSelection();
-        RefreshChatHistory();
-        RefreshProfileCard();
-    }
-
-    private CardPanel CreateFriendCard(ChatFriend friend)
-    {
-        var card = CreateFriendCardBase(68, 244);
-        card.Tag = friend;
-        card.Cursor = Cursors.Hand;
-        var avatar = CreateFriendAvatar(friend);
-        var name = new Label
-        {
-            Text = friend.Name,
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI Semibold", 10, FontStyle.Bold),
-            Location = new Point(58, 13),
-            AutoSize = true
-        };
-        var status = new Label
-        {
-            Text = friend.Server is { Length: > 0 }
-                ? $"●  {friend.Server}"
-                : friend.Online ? "●  Online" : "●  Offline",
-            ForeColor = friend.Online ? Color.FromArgb(91, 234, 145) : MutedColor,
-            Font = new Font("Segoe UI", 8),
-            Location = new Point(58, 38),
-            AutoSize = true
-        };
-        card.Controls.Add(avatar);
-        card.Controls.Add(name);
-        card.Controls.Add(status);
-        WireCardClick(card, () => SelectFriend(friend));
-        return card;
-    }
-
-    private CardPanel CreateHomeFriendCard(ChatFriend friend)
-    {
-        var card = CreateFriendCardBase(68, 244);
-        card.Tag = friend;
-        card.Cursor = Cursors.Hand;
-        var avatar = CreateFriendAvatar(friend);
-        var name = new Label
-        {
-            Text = friend.Name,
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI Semibold", 10, FontStyle.Bold),
-            Location = new Point(58, 13),
-            AutoSize = true
-        };
-        var status = new Label
-        {
-            Text = friend.Server is { Length: > 0 }
-                ? $"●  {friend.Server}"
-                : friend.Online ? "●  Online" : "●  Offline",
-            ForeColor = friend.Online ? Color.FromArgb(75, 229, 130) : MutedColor,
-            Font = new Font("Segoe UI", 8),
-            Location = new Point(58, 38),
-            AutoSize = true
-        };
-        card.Controls.Add(avatar);
-        card.Controls.Add(name);
-        card.Controls.Add(status);
-        WireCardClick(card, () =>
-        {
-            NavigateTo("chat");
-            SelectFriend(friend);
-        });
-        return card;
-    }
-
-    private CardPanel CreateFriendRequestCard(ChatFriend request)
-    {
-        var card = CreateFriendCardBase(112, 244);
-        var avatar = CreateFriendAvatar(request);
-        avatar.Location = new Point(14, 14);
-        var name = new Label
-        {
-            Text = request.Name,
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI Semibold", 10, FontStyle.Bold),
-            Location = new Point(58, 14),
-            AutoSize = true
-        };
-        var description = new Label
-        {
-            Text = "möchte dein Freund sein",
-            ForeColor = MutedColor,
-            Font = new Font("Segoe UI", 8),
-            Location = new Point(58, 38),
-            AutoSize = true
-        };
-        var accept = new Button
-        {
-            Text = "Annehmen",
-            Location = new Point(14, 68),
-            Size = new Size(112, 32)
-        };
-        var reject = new Button
-        {
-            Text = "Ablehnen",
-            Location = new Point(132, 68),
-            Size = new Size(108, 32)
-        };
-        StyleChatButton(accept, true);
-        StyleChatButton(reject, false);
-        accept.Click += async (_, _) => await RespondToFriendRequestAsync(request, true);
-        reject.Click += async (_, _) => await RespondToFriendRequestAsync(request, false);
-        card.Controls.Add(avatar);
-        card.Controls.Add(name);
-        card.Controls.Add(description);
-        card.Controls.Add(accept);
-        card.Controls.Add(reject);
-        return card;
-    }
-
-    private static CardPanel CreateFriendCardBase(int height, int width)
-    {
-        var card = new CardPanel
-        {
-            Width = width,
-            Height = height,
-            Margin = new Padding(0, 0, 0, 8),
-            Padding = new Padding(0),
-            BackColor = CardColor,
-            GradientStartColor = Color.FromArgb(38, 34, 52),
-            GradientEndColor = Color.FromArgb(25, 23, 35),
-            BorderColor = Color.FromArgb(64, 51, 84)
-        };
-        return card;
-    }
-
-    private PictureBox CreateFriendAvatar(ChatFriend friend)
-    {
-        string initial = friend.Name.Length == 0 ? "?" :
-            friend.Name.Substring(0, 1).ToUpperInvariant();
-        var avatar = new PictureBox
-        {
-            Image = CreateInitialAvatar(initial, 36),
-            SizeMode = PictureBoxSizeMode.Zoom,
-            BackColor = Color.FromArgb(86, 45, 140),
-            Location = new Point(14, 14),
-            Size = new Size(36, 36),
-            Tag = friend.Uuid
-        };
-        _ = LoadFriendHeadAsync(friend, avatar);
-        return avatar;
-    }
-
-    private static Bitmap CreateInitialAvatar(string initial, int size)
-    {
-        var bitmap = new Bitmap(size, size);
-        using var graphics = Graphics.FromImage(bitmap);
-        graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var background = new SolidBrush(Color.FromArgb(86, 45, 140));
-        graphics.FillEllipse(background, 0, 0, size - 1, size - 1);
-        using var font = new Font("Segoe UI Semibold", Math.Max(8, size / 3), FontStyle.Bold);
-        TextRenderer.DrawText(graphics, initial, font, new Rectangle(0, 0, size, size),
-            Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        return bitmap;
-    }
-
-    private static CardPanel CreateEmptyChatCard(string title, string description)
-    {
-        var card = new CardPanel
-        {
-            Width = 244,
-            Height = 82,
-            Margin = new Padding(0, 0, 0, 8),
-            BackColor = CardColor,
-            GradientStartColor = Color.FromArgb(30, 27, 42),
-            GradientEndColor = Color.FromArgb(22, 20, 31)
-        };
-        card.Controls.Add(new Label
-        {
-            Text = title,
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold),
-            Location = new Point(14, 16),
-            AutoSize = true
-        });
-        card.Controls.Add(new Label
-        {
-            Text = description,
-            ForeColor = MutedColor,
-            Font = new Font("Segoe UI", 8),
-            Location = new Point(14, 44),
-            AutoSize = true
-        });
-        return card;
-    }
-
-    private static void WireCardClick(Control control, Action action)
-    {
-        control.Click += (_, _) => action();
-        foreach (Control child in control.Controls)
-            WireCardClick(child, action);
-    }
-
-    private void RefreshFriendCardSelection()
-    {
-        foreach (Control control in _friendsPanel.Controls)
-        {
-            if (control is not CardPanel card || card.Tag is not ChatFriend friend) continue;
-            bool selected = friend.Uuid == _selectedFriendUuid;
-            card.GradientStartColor = selected
-                ? Color.FromArgb(92, 51, 145)
-                : Color.FromArgb(38, 34, 52);
-            card.GradientEndColor = selected
-                ? Color.FromArgb(52, 37, 79)
-                : Color.FromArgb(25, 23, 35);
-            card.Invalidate();
-        }
-    }
-
-    private void FilterFriends()
-    {
-        string query = _friendSearch.Text.Trim();
-        foreach (Control control in _friendsPanel.Controls)
-        {
-            if (control is not CardPanel card || card.Tag is not ChatFriend friend) continue;
-            card.Visible = query.Length == 0 ||
-                friend.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase);
-        }
-    }
-
-    private static DateTimeOffset? ParseLastSeen(string? value) =>
-        DateTimeOffset.TryParse(value, out var timestamp) ? timestamp : null;
-
-    private void RefreshProfileCard()
-    {
-        ChatFriend? friend = null;
-        if (_selectedFriendUuid is not null)
-        {
-            foreach (Control control in _friendsPanel.Controls)
-            {
-                if (control is CardPanel card && card.Tag is ChatFriend candidate &&
-                    candidate.Uuid == _selectedFriendUuid)
-                {
-                    friend = candidate;
-                    break;
-                }
-            }
-        }
-
-        if (friend is null)
-        {
-            _friendProfileName.Text = "Freund auswählen";
-            _friendProfileStatus.Text = "Kein Freund ausgewählt";
-            _friendProfileActivity.Text = "Letzte Aktivität";
-            _friendProfileHead.Image?.Dispose();
-            _friendProfileHead.Image = CreateInitialAvatar("?", 112);
-            _friendProfileMessage.Enabled = false;
-            _friendProfileRemove.Enabled = false;
-            return;
-        }
-
-        _friendProfileName.Text = friend.Name;
-        _friendProfileStatus.Text = friend.Server is { Length: > 0 }
-            ? $"Spielt auf {friend.Server}"
-            : friend.Online ? "Online" : "Offline";
-        _friendProfileStatus.ForeColor = friend.Online
-            ? Color.FromArgb(75, 229, 130)
-            : MutedColor;
-        _friendProfileActivity.Text = friend.LastSeen is DateTimeOffset seen
-            ? $"Letzte Aktivität · {FormatRelativeTime(seen)}"
-            : "Letzte Aktivität · unbekannt";
-        _friendProfileMessage.Enabled = true;
-        _friendProfileRemove.Enabled = true;
-        _friendProfileHead.Image?.Dispose();
-        _friendProfileHead.Image = CreateInitialAvatar(friend.Name[..1].ToUpperInvariant(), 112);
-        _ = LoadFriendHeadAsync(friend, _friendProfileHead);
-    }
-
-    private static string FormatRelativeTime(DateTimeOffset timestamp)
-    {
-        var elapsed = DateTimeOffset.UtcNow - timestamp.ToUniversalTime();
-        if (elapsed < TimeSpan.FromMinutes(1)) return "gerade eben";
-        if (elapsed < TimeSpan.FromHours(1)) return $"vor {(int)elapsed.TotalMinutes} Min.";
-        if (elapsed < TimeSpan.FromDays(1)) return $"vor {(int)elapsed.TotalHours} Std.";
-        return $"vor {(int)elapsed.TotalDays} Tagen";
-    }
-
-    private void FocusChatInput()
-    {
-        if (_selectedFriendUuid is null) return;
-        _chatInput.Focus();
-    }
-
-    private void OpenSelectedFriendProfile()
-    {
-        if (_selectedFriendName is null) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = $"https://namemc.com/profile/{Uri.EscapeDataString(_selectedFriendName)}",
-                UseShellExecute = true
-            });
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                           InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            SetStatus("Profil konnte nicht geöffnet werden.");
-            Trace.TraceWarning("ZERO CLIENT Profil: {0}", exception.Message);
-        }
-    }
-
-    private async Task RemoveSelectedFriendAsync()
-    {
-        if (_selectedFriendUuid is null || _selectedFriendName is null) return;
-        if (MessageBox.Show(this,
-                $"Möchtest du {_selectedFriendName} aus deiner Freundesliste entfernen?",
-                "Freund entfernen", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-            return;
-        try
-        {
-            await EnsureChatServiceAsync();
-            await _chatService!.RemoveFriendAsync(_selectedFriendUuid, _closing.Token);
-            _selectedFriendUuid = null;
-            _selectedFriendName = null;
-            await RefreshChatAsync();
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or
-                                           UnauthorizedAccessException or InvalidDataException or
-                                           InvalidOperationException or System.Text.Json.JsonException or
-                                           TaskCanceledException)
-        {
-            SetStatus("Freund konnte nicht entfernt werden.");
-            Trace.TraceWarning("ZERO CLIENT Chat: {0}", exception.Message);
-        }
-    }
-
-    private void RefreshChatHistory()
-    {
-        _chatPartnerLabel.Text = _selectedFriendName is null
-            ? "Wähle einen Freund"
-            : $"Privat-Chat mit {_selectedFriendName}";
-        string ownUuid = _chatService?.Uuid ?? "";
-        var messages = _selectedFriendUuid is null
-            ? []
-            : _chatMessages
-                .Where(message => message.Sender == _selectedFriendUuid ||
-                                  message.Recipient == _selectedFriendUuid)
-                .OrderBy(message => message.Id)
-                .ToArray();
-        _chatHistory.SetMessages(messages, ownUuid);
     }
 
     private void BuildSettingsPage()
@@ -4511,19 +3612,6 @@ internal sealed class LauncherForm : Form
             button.BackColor = selected ? AccentSoftColor : SidebarColor;
             button.ForeColor = selected ? BlueAccentColor : MutedColor;
         }
-        if (pageName == "play")
-        {
-            _ = RefreshChatAsync();
-        }
-        if (pageName == "chat")
-        {
-            _chatTimer.Start();
-            _ = RefreshChatAsync();
-        }
-        else
-        {
-            _chatTimer.Stop();
-        }
     }
 
     private void AnimatePageIn(Panel page)
@@ -4638,7 +3726,7 @@ internal sealed class LauncherForm : Form
         button.Cursor = Cursors.Hand;
     }
 
-    private static void StyleChatButton(Button button, bool isPrimary)
+    private static void StyleActionButton(Button button, bool isPrimary)
     {
         Color normal = isPrimary ? Color.FromArgb(139, 53, 255) : Color.FromArgb(35, 32, 45);
         Color hover = isPrimary ? Color.FromArgb(158, 80, 255) : Color.FromArgb(49, 45, 63);
@@ -4821,12 +3909,6 @@ internal sealed class LauncherForm : Form
             MessageBoxButtons.OK,
             MessageBoxIcon.Error);
     }
-}
-
-internal sealed record ChatFriend(
-    string Uuid, string Name, bool Online, string? Server, DateTimeOffset? LastSeen)
-{
-    public override string ToString() => $"{Name} {(Online ? "• online" : "• offline")}";
 }
 
 internal sealed class LaunchButton : Button

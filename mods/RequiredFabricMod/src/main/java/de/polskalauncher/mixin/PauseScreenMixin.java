@@ -23,7 +23,7 @@ public abstract class PauseScreenMixin extends Screen {
         addRenderableWidget(Button.builder(Component.literal("FourMods"),
                 button -> minecraft.gui.setScreen(new FourModsScreen()))
                 .bounds(width - 110, 8, 102, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Freunde"),
+        addRenderableWidget(Button.builder(Component.literal("Chat"),
                 button -> minecraft.gui.setScreen(new FriendChatScreen()))
                 .bounds(width - 220, 8, 102, 20).build());
     }

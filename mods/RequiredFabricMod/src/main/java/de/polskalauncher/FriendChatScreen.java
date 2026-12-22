@@ -30,7 +30,12 @@ public final class FriendChatScreen extends Screen {
     private String status = "Chat wird verbunden...";
 
     public FriendChatScreen() {
-        super(Component.literal("Freunde"));
+        super(Component.literal("ZERO CLIENT Chat"));
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
     }
 
     @Override
@@ -76,7 +81,7 @@ public final class FriendChatScreen extends Screen {
         int top = (height - panelHeight) / 2;
         graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xF015101D);
         graphics.fill(left, top, left + panelWidth, top + 3, PURPLE);
-        graphics.text(font, "Freunde & Privat-Chat", left + 20, top + 18, WHITE);
+        graphics.text(font, "ZERO CLIENT Chat", left + 20, top + 18, WHITE);
         graphics.text(font, status, left + panelWidth - 180, top + 18, MUTED);
 
         int listWidth = 230;

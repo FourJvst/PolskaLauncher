@@ -26,8 +26,6 @@ internal sealed class BadgeService
         _token = token;
     }
 
-    internal string Uuid => _uuid;
-
     internal static async Task<BadgeService> RegisterAsync(
         MSession session, CancellationToken cancellation, HttpClient? client = null)
     {
@@ -119,60 +117,6 @@ internal sealed class BadgeService
         response.EnsureSuccessStatusCode();
     }
 
-    internal async Task<FriendList> GetFriendsAsync(CancellationToken cancellation)
-    {
-        var result = await PostAsync<FriendList>(_client, new Uri(ServiceBase, "friends/list"),
-            new { uuid = _uuid, token = _token }, cancellation);
-        if (result.Friends is null || result.Requests is null)
-            throw new InvalidDataException("Der Chat-Dienst hat eine ungültige Freundeliste gesendet.");
-        return result;
-    }
-
-    internal async Task<string> SendFriendRequestAsync(string username, CancellationToken cancellation)
-    {
-        if (!Regex.IsMatch(username, @"\A[a-zA-Z0-9_]{1,16}\z"))
-            throw new InvalidDataException("Der Minecraft-Spielername ist ungültig.");
-        var result = await PostAsync<StateResult>(_client, new Uri(ServiceBase, "friends/request"),
-            new { uuid = _uuid, token = _token, username }, cancellation);
-        return result.State ?? throw new InvalidDataException("Der Chat-Dienst hat keinen Status gesendet.");
-    }
-
-    internal async Task AcceptFriendAsync(string requester, CancellationToken cancellation) =>
-        await FriendActionAsync("friends/accept", "requester", requester, cancellation);
-
-    internal async Task RejectFriendAsync(string requester, CancellationToken cancellation) =>
-        await FriendActionAsync("friends/reject", "requester", requester, cancellation);
-
-    internal async Task RemoveFriendAsync(string friend, CancellationToken cancellation) =>
-        await FriendActionAsync("friends/remove", "friend", friend, cancellation);
-
-    private async Task FriendActionAsync(string path, string field, string uuid, CancellationToken cancellation)
-    {
-        if (!Hex32.IsMatch(uuid))
-            throw new InvalidDataException("Die Spieler-UUID ist ungültig.");
-        object body = field == "requester"
-            ? new { uuid = _uuid, token = _token, requester = uuid }
-            : new { uuid = _uuid, token = _token, friend = uuid };
-        await PostAsync<StateResult>(_client, new Uri(ServiceBase, path), body, cancellation);
-    }
-
-    internal async Task<string> SendChatAsync(string recipient, string text, CancellationToken cancellation)
-    {
-        if (!Hex32.IsMatch(recipient) || text.Length is < 1 or > 500 || text != text.Trim() || text.Contains('\0'))
-            throw new InvalidDataException("Die Chat-Nachricht ist ungültig.");
-        var result = await PostAsync<ChatSent>(_client, new Uri(ServiceBase, "chat/send"),
-            new { uuid = _uuid, token = _token, recipient, text }, cancellation);
-        return result.Id ?? throw new InvalidDataException("Der Chat-Dienst hat keine Nachrichten-ID gesendet.");
-    }
-
-    internal async Task<IReadOnlyList<ChatMessage>> PollChatAsync(long since, CancellationToken cancellation)
-    {
-        if (since < 0) throw new InvalidDataException("Der Nachrichten-Cursor ist ungültig.");
-        var result = await PostAsync<ChatPoll>(_client, new Uri(ServiceBase, "chat/poll"),
-            new { uuid = _uuid, token = _token, since }, cancellation);
-        return result.Messages ?? throw new InvalidDataException("Der Chat-Dienst hat keine Nachrichten gesendet.");
-    }
-
     private static async Task<T> PostAsync<T>(HttpClient client, Uri uri, object body, CancellationToken cancellation)
     {
         using var response = await client.PostAsJsonAsync(uri, body, JsonOptions, cancellation);
@@ -186,11 +130,4 @@ internal sealed class BadgeService
     private sealed record Status(string[]? Registered, Dictionary<string, SpecialBadge?>? Special);
     private sealed record SpecialBadge(bool Unc, bool Admin);
     private sealed record Redeemed(string? Badge);
-    internal sealed record FriendList(FriendEntry[]? Friends, FriendEntry[]? Requests);
-    internal sealed record FriendEntry(
-        string? Uuid, string? Username, bool Online, string? Server, string? LastSeen);
-    internal sealed record StateResult(string? State);
-    internal sealed record ChatSent(string? Id);
-    internal sealed record ChatPoll(ChatMessage[]? Messages);
-    internal sealed record ChatMessage(long Id, string? Sender, string? Recipient, string? Text, string? CreatedAt);
 }

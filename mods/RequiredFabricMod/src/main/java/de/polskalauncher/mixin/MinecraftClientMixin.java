@@ -2,6 +2,7 @@ package de.polskalauncher.mixin;
 
 import de.polskalauncher.ServerPresence;
 import de.polskalauncher.FourModsScreen;
+import de.polskalauncher.FriendChatScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
@@ -17,6 +18,8 @@ import org.lwjgl.sdl.SDLScancode;
 public abstract class MinecraftClientMixin {
     @Unique
     private boolean fourmods$wasOpenKeyDown;
+    @Unique
+    private boolean fourmods$wasChatKeyDown;
 
     @Inject(method = "tick()V", at = @At("TAIL"), remap = false)
     private void polska$updateServerPresence(CallbackInfo callback) {
@@ -26,6 +29,12 @@ public abstract class MinecraftClientMixin {
         if (openKeyDown && !fourmods$wasOpenKeyDown && client.player != null && client.gui.screen() == null)
             client.gui.setScreen(new FourModsScreen());
         fourmods$wasOpenKeyDown = openKeyDown;
+
+        boolean chatKeyDown = client.isWindowActive() &&
+                InputConstants.isKeyDown(SDLScancode.SDL_SCANCODE_F7);
+        if (chatKeyDown && !fourmods$wasChatKeyDown && client.player != null && client.gui.screen() == null)
+            client.gui.setScreen(new FriendChatScreen());
+        fourmods$wasChatKeyDown = chatKeyDown;
 
         ServerData server = client.getCurrentServer();
         if (client.player == null || client.level == null || client.getConnection() == null ||
