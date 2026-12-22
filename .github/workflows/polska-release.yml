@@ -171,6 +171,7 @@ jobs:
           $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases?per_page=10" -Headers $headers
           $previousRelease = $releases | Where-Object { $_.tag_name -ne $env:TAG } | Select-Object -First 1
           $relevantChanges = @()
+          $skipChangePattern = '\[skip ci\]|^Bump launcher version\b|^Trigger Discord\b|^docs?:\s|^fix(?:\([^)]*\))?:\s*clean Discord release highlights$'
           if ($previousRelease) {
             try {
               $comparison = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/compare/$($previousRelease.tag_name)...$env:TAG" -Headers $headers
@@ -183,22 +184,32 @@ jobs:
           }
           foreach ($change in $commits) {
             $message = ([string]$change.commit.message -split '\r?\n', 2)[0].Trim()
-            $author = [string]$change.author.login
-            if (-not $message -or $author -match '(?i)copilot|\[bot\]$' -or
-                $message -match '\[skip ci\]|^Bump launcher version\b|^Trigger Discord\b|^docs?:\s') {
+            if (-not $message -or $message -match $skipChangePattern) {
               continue
             }
             $relevantChanges += $change
           }
 
+          if ($relevantChanges.Count -eq 0) {
+            $triggerCommit = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits/$env:GITHUB_SHA" -Headers $headers
+            $triggerMessage = ([string]$triggerCommit.commit.message -split '\r?\n', 2)[0].Trim()
+            if ($triggerMessage -and $triggerMessage -notmatch $skipChangePattern) {
+              $relevantChanges = @($triggerCommit)
+            }
+          }
+
           $changeLines = @()
           foreach ($change in @($relevantChanges | Sort-Object { [DateTime]$_.commit.author.date } -Descending | Select-Object -First 3 | Sort-Object { [DateTime]$_.commit.author.date })) {
-            $message = ([string]$change.commit.message).Split([Environment]::NewLine)[0].Trim()
-            $message = $message -replace '^(feat|feature|fix|perf|refactor)(\([^)]*\))?:\s*', ''
+            $message = ([string]$change.commit.message -split '\r?\n', 2)[0].Trim()
+            $message = $message -replace '^(feat|feature|fix|perf|refactor|chore|build|ci|test|style)(\([^)]*\))?:\s*', ''
             if ($message.Length -gt 100) { $message = $message.Substring(0, 97).TrimEnd() + "..." }
+            if ($message) { $message = $message.Substring(0, 1).ToUpperInvariant() + $message.Substring(1) }
             if ($message) { $changeLines += "• $message" }
           }
-          if ($changeLines.Count -eq 0) { $changeLines = @("• Verbesserungen und Fehlerbehebungen.") }
+          if ($changeLines.Count -eq 0) {
+            Write-Warning "No user-facing commit subjects found; skipping Discord release update."
+            exit 0
+          }
           $changesText = ($changeLines -join "`n")
 
           $releaseAuthor = [string]$env:DISCORD_AUTHOR
