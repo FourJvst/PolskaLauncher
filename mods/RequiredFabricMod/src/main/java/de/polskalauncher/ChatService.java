@@ -12,11 +12,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
@@ -28,14 +29,19 @@ public final class ChatService {
     private static final URI SERVICE = URI.create("https://polska-badge-server.onrender.com/");
     private static final URI JOIN = URI.create("https://sessionserver.mojang.com/session/minecraft/join");
     private static final long HEARTBEAT_INTERVAL_MILLIS = 20_000L;
+    private static final long FRIEND_POLL_INTERVAL_MILLIS = 5_000L;
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15)).build();
     private final AtomicBoolean presenceRequestPending = new AtomicBoolean();
+    private final AtomicBoolean presenceFailureReported = new AtomicBoolean();
+    private final FriendPresenceTracker friendPresence = new FriendPresenceTracker();
+    private final ConcurrentLinkedQueue<PresenceNotification> presenceNotifications = new ConcurrentLinkedQueue<>();
     private static ChatService instance;
 
     private String uuid;
     private String token;
     private long nextPresenceHeartbeatAt;
+    private long nextFriendPollAt;
 
     private ChatService() {}
 
@@ -49,22 +55,29 @@ public final class ChatService {
         heartbeat();
         JsonObject friends = post("friends/list", Map.of("uuid", uuid, "token", token));
         JsonObject poll = post("chat/poll", Map.of("uuid", uuid, "token", token, "since", since));
-        return new Snapshot(readFriends(friends.getAsJsonArray("friends")),
+        List<Friend> currentFriends = readFriends(friends.getAsJsonArray("friends"));
+        recordFriendPresence(currentFriends);
+        return new Snapshot(currentFriends,
                 readFriends(friends.getAsJsonArray("requests")),
                 readMessages(poll.getAsJsonArray("messages")));
     }
 
     public void tickPresence() {
         long now = System.currentTimeMillis();
-        if (now < nextPresenceHeartbeatAt ||
+        if (now < nextFriendPollAt ||
                 !presenceRequestPending.compareAndSet(false, true)) return;
-        nextPresenceHeartbeatAt = now + HEARTBEAT_INTERVAL_MILLIS;
+        nextFriendPollAt = now + FRIEND_POLL_INTERVAL_MILLIS;
+        boolean sendHeartbeat = now >= nextPresenceHeartbeatAt;
+        if (sendHeartbeat) nextPresenceHeartbeatAt = now + HEARTBEAT_INTERVAL_MILLIS;
         CompletableFuture.runAsync(() -> {
             try {
                 synchronized (this) {
                     ensureRegistered();
-                    heartbeat();
+                    if (sendHeartbeat) heartbeat();
+                    JsonObject friends = post("friends/list", Map.of("uuid", uuid, "token", token));
+                    recordFriendPresence(readFriends(friends.getAsJsonArray("friends")));
                 }
+                presenceFailureReported.set(false);
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
                 throw new CompletionException(exception);
@@ -74,9 +87,18 @@ public final class ChatService {
                 presenceRequestPending.set(false);
             }
         }).exceptionally(exception -> {
-            LOGGER.warn("ZERO CLIENT-Freundesstatus konnte nicht aktualisiert werden", exception);
+            if (presenceFailureReported.compareAndSet(false, true))
+                LOGGER.warn("ZERO CLIENT-Freundesstatus konnte nicht aktualisiert werden", exception);
             return null;
         });
+    }
+
+    public PresenceNotification pollPresenceNotification() {
+        return presenceNotifications.poll();
+    }
+
+    private void recordFriendPresence(List<Friend> friends) {
+        presenceNotifications.addAll(friendPresence.update(friends));
     }
 
     public synchronized void request(String username) throws IOException, InterruptedException {
@@ -194,4 +216,5 @@ public final class ChatService {
     public record Friend(String uuid, String username, boolean online, String joinAddress) {}
     public record Message(long id, String sender, String recipient, String text) {}
     public record Snapshot(List<Friend> friends, List<Friend> requests, List<Message> messages) {}
+    public record PresenceNotification(String username, boolean online) {}
 }

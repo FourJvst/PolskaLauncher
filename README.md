@@ -388,9 +388,11 @@ Launcher. In Minecraft 26.3 mit Fabric öffnet F7 den Chat-Overlay; alternativ
 gibt es im Pause-Menü die Schaltfläche „Chat“. Der Chat verwendet das
 angemeldete Minecraft-Konto, unterstützt Freundschaftsanfragen und
 Direktnachrichten und aktualisiert sich alle fünf Sekunden. Bestätigte Freunde
-sehen deine Serveradresse während du spielst; bei einem online befindlichen
-Freund mit Serveradresse kannst du direkt über „Beitreten“ verbinden. Dafür muss
-der Chat-Dienst mit den Endpunkten `/friends/*` und `/chat/*` erreichbar sein.
+sehen deine Serveradresse während du spielst. Wechseln bestätigte Freunde
+zwischen online und offline, erscheint kurz eine Meldung oben rechts. Bei einem
+online befindlichen Freund mit Serveradresse kannst du direkt über „Beitreten“
+verbinden. Dafür muss der Chat-Dienst mit den Endpunkten `/friends/*` und
+`/chat/*` erreichbar sein.
 
 ## Crash-Hilfe
 
