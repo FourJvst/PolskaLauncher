@@ -168,18 +168,18 @@ jobs:
 
           $releaseUrl = "https://github.com/${{ github.repository }}/releases/tag/$env:TAG"
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
-          $releases = @(Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases?per_page=10" -Headers $headers)
+          $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases?per_page=10" -Headers $headers
           $previousRelease = $releases | Where-Object { $_.tag_name -ne $env:TAG } | Select-Object -First 1
           $relevantChanges = @()
           if ($previousRelease) {
             try {
               $comparison = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/compare/$($previousRelease.tag_name)...$env:TAG" -Headers $headers
-              $commits = @($comparison.commits)
+              $commits = $comparison.commits
             } catch {
-              $commits = @(Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits?per_page=12" -Headers $headers)
+              $commits = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits?per_page=12" -Headers $headers
             }
           } else {
-            $commits = @(Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits?per_page=12" -Headers $headers)
+            $commits = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/commits?per_page=12" -Headers $headers
           }
           foreach ($change in $commits) {
             $message = ([string]$change.commit.message).Split([Environment]::NewLine)[0].Trim()
