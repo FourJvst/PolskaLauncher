@@ -46,6 +46,8 @@ internal sealed class LauncherState
     public bool StartWithWindows { get; set; }
     public bool StartFullscreen { get; set; }
     public bool MinimizeOnGameStart { get; set; }
+    public int MaximumRamMb { get; set; } = 4096;
+    public string? JavaPath { get; set; }
     public string? CustomBackgroundPath { get; set; }
     public LauncherTheme Theme { get; set; } = LauncherTheme.Violet;
     public LauncherIntroAnimation IntroAnimation { get; set; } = LauncherIntroAnimation.Fade;

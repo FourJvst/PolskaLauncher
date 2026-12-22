@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Net.Sockets;
 using CmlLib.Core;
@@ -18,50 +19,75 @@ internal sealed class LauncherForm : Form
     {
         LauncherTheme.Ocean => Color.FromArgb(4, 7, 12),
         LauncherTheme.Forest => Color.FromArgb(4, 9, 7),
-        _ => Color.FromArgb(4, 5, 10)
+        _ => Color.FromArgb(9, 10, 15)
     };
     private static Color SidebarColor => _currentTheme switch
     {
         LauncherTheme.Ocean => Color.FromArgb(7, 12, 20),
         LauncherTheme.Forest => Color.FromArgb(8, 17, 13),
-        _ => Color.FromArgb(7, 8, 15)
+        _ => Color.FromArgb(16, 17, 23)
     };
     private static Color CardColor => _currentTheme switch
     {
         LauncherTheme.Ocean => Color.FromArgb(12, 19, 29),
         LauncherTheme.Forest => Color.FromArgb(14, 26, 20),
-        _ => Color.FromArgb(13, 14, 24)
+        _ => Color.FromArgb(23, 24, 36)
     };
+    private static Color SecondaryColor => _currentTheme switch
+    {
+        LauncherTheme.Ocean => Color.FromArgb(16, 25, 38),
+        LauncherTheme.Forest => Color.FromArgb(18, 33, 25),
+        _ => Color.FromArgb(29, 30, 43)
+    };
+    private static Color BorderColor => Color.FromArgb(39, 40, 56);
+    private static Color SuccessColor => Color.FromArgb(54, 211, 153);
+    private static Color ErrorColor => Color.FromArgb(248, 113, 113);
     private static Color MutedColor => _currentTheme switch
     {
         LauncherTheme.Ocean => Color.FromArgb(145, 157, 174),
         LauncherTheme.Forest => Color.FromArgb(150, 170, 158),
-        _ => Color.FromArgb(148, 143, 160)
+        _ => Color.FromArgb(146, 146, 165)
     };
     internal static Color AccentColor => _currentTheme switch
     {
         LauncherTheme.Ocean => Color.FromArgb(48, 145, 245),
         LauncherTheme.Forest => Color.FromArgb(50, 190, 125),
-        _ => Color.FromArgb(139, 53, 255)
+        _ => Color.FromArgb(139, 92, 246)
     };
     private static Color AccentSoftColor => _currentTheme switch
     {
         LauncherTheme.Ocean => Color.FromArgb(20, 42, 68),
         LauncherTheme.Forest => Color.FromArgb(20, 52, 39),
-        _ => Color.FromArgb(44, 24, 74)
+        _ => Color.FromArgb(48, 36, 76)
     };
     internal static Color BlueAccentColor => _currentTheme switch
     {
         LauncherTheme.Ocean => Color.FromArgb(125, 190, 255),
         LauncherTheme.Forest => Color.FromArgb(135, 225, 175),
-        _ => Color.FromArgb(173, 105, 255)
+        _ => Color.FromArgb(167, 139, 250)
     };
+
+    private const int WmNcLButtonDown = 0x00A1;
+    private const int HtCaption = 0x0002;
+    private const int DwmWindowCornerPreference = 33;
+    private const int DwmRoundCorners = 2;
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr handle, int message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr hwnd, int attribute, ref int value, int valueSize);
 
     private readonly ProfileStore _profileStore = new();
     private readonly SkinLibrary _skinLibrary = new();
     private readonly MinecraftLauncher _versionCatalog = new();
     private readonly Dictionary<string, Panel> _pages = new(StringComparer.Ordinal);
     private readonly List<Button> _navigationButtons = [];
+    private readonly Button _maximizeButton = new();
     private readonly ComboBox _profileSelector = new();
     private readonly Label _activeProfileDetails = new();
     private readonly Label _profileName = new();
@@ -99,6 +125,15 @@ internal sealed class LauncherForm : Form
     private readonly ComboBox _themeSelector = new();
     private readonly ComboBox _introAnimationSelector = new();
     private readonly Label _discordStatus = new();
+    private readonly Label _homeProfileValue = new();
+    private readonly Label _homeVersionValue = new();
+    private readonly Label _homeModsValue = new();
+    private readonly Label _homeRecentValue = new();
+    private readonly Label _homeAccountValue = new();
+    private readonly Label _homeAccountHint = new();
+    private readonly Label _accountStatusValue = new();
+    private readonly PictureBox _homeAvatar = new();
+    private readonly Button _homeLaunchButton = new();
     private readonly Label _releaseTitle = new();
     private readonly TextBox _releaseNotes = new();
     private readonly Button _releasePageButton = new();
@@ -121,13 +156,15 @@ internal sealed class LauncherForm : Form
     private bool _refreshingSettings;
     private bool _refreshingSkinLibrary;
     private bool _busy;
+    private string _activePageName = "home";
 
     public LauncherForm()
     {
         Text = "ZERO CLIENT";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(1080, 720);
-        Size = new Size(1320, 850);
+        FormBorderStyle = FormBorderStyle.None;
+        MinimumSize = new Size(1050, 680);
+        Size = new Size(1200, 760);
         BackColor = CanvasColor;
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 10);
@@ -146,6 +183,7 @@ internal sealed class LauncherForm : Form
         _profileList.SelectedIndexChanged += (_, _) => SelectActiveProfileFromList();
         _loginButton.Click += async (_, _) => await AuthenticateAsync();
         _launchButton.Click += async (_, _) => await LaunchSelectedProfileAsync();
+        Resize += (_, _) => UpdateMaximizeButton();
         Load += async (_, _) => await InitializeAsync();
         Shown += async (_, _) => await CheckForLauncherUpdateAsync();
 
@@ -292,78 +330,80 @@ internal sealed class LauncherForm : Form
         var sidebar = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 224,
+            Width = 220,
             BackColor = SidebarColor,
-            Padding = new Padding(14, 20, 14, 18)
+            Padding = new Padding(14, 18, 14, 16)
         };
 
         var brand = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 108
+            Height = 92
         };
-        var logoMark = new Label
-        {
-            Text = "P",
-            ForeColor = Color.White,
-            BackColor = AccentColor,
-            Font = new Font("Segoe UI Black", 24, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleCenter,
-            Location = new Point(2, 0),
-            Size = new Size(54, 54)
-        };
-        brand.Controls.Add(logoMark);
         brand.Controls.Add(new Label
         {
-            Text = "ZERO CLIENT",
+            Text = "ZERO",
             ForeColor = Color.White,
-            Font = new Font("Segoe UI Black", 14, FontStyle.Bold),
+            Font = new Font("Segoe UI Black", 22, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(64, 7)
+            Location = new Point(4, 3)
+        });
+        brand.Controls.Add(new Label
+        {
+            Text = "CLIENT",
+            ForeColor = BlueAccentColor,
+            Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold),
+            AutoSize = true,
+            Location = new Point(5, 39)
         });
         brand.Controls.Add(new Label
         {
             Text = "MINECRAFT LAUNCHER",
-            ForeColor = BlueAccentColor,
-            Font = new Font("Segoe UI", 8, FontStyle.Bold),
-            AutoSize = true,
-            Location = new Point(65, 34)
-        });
-        brand.Controls.Add(new Label
-        {
-            Text = "PREMIUM EDITION",
             ForeColor = MutedColor,
-            Font = new Font("Segoe UI", 7),
+            Font = new Font("Segoe UI", 7, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(65, 54)
+            Location = new Point(6, 62)
         });
 
-        var nav = new Panel { Dock = DockStyle.Top, Height = 378 };
-        AddNavigationButton(nav, "Home", "play");
-        AddNavigationButton(nav, "Spielen", "profiles");
-        AddNavigationButton(nav, "Server", "servers");
+        var nav = new Panel { Dock = DockStyle.Top, Height = 392 };
+        AddNavigationButton(nav, "Home", "home");
+        AddNavigationButton(nav, "Play", "launch");
         AddNavigationButton(nav, "Mods", "mods");
-        AddNavigationButton(nav, "Skins", "skins");
-        AddNavigationButton(nav, "Einstellungen", "settings");
-        AddNavigationButton(nav, "Info", "info");
+        AddNavigationButton(nav, "Cosmetics", "skins");
+        AddNavigationButton(nav, "Accounts", "accounts");
+        AddNavigationButton(nav, "Profiles", "profiles");
+        AddNavigationButton(nav, "Settings", "settings");
 
         _loginButton.Text = "Microsoft anmelden";
-        _loginButton.Dock = DockStyle.Bottom;
-        _loginButton.Height = 54;
+        _loginButton.Dock = DockStyle.Top;
+        _loginButton.Height = 52;
         StyleButton(_loginButton, isPrimary: false);
         _loginButton.AutoEllipsis = true;
         _loginButton.TextImageRelation = TextImageRelation.ImageBeforeText;
-        var accountArea = new Panel { Dock = DockStyle.Bottom, Height = 92, Padding = new Padding(0, 0, 0, 4) };
-        accountArea.Controls.Add(_loginButton);
+        _loginButton.Margin = new Padding(0, 2, 0, 0);
+        var accountArea = new Panel { Dock = DockStyle.Bottom, Height = 116, Padding = new Padding(0, 0, 0, 4) };
+        var accountContent = new Panel { Dock = DockStyle.Fill };
         accountArea.Controls.Add(new Label
         {
-            Text = "DEIN KONTO",
+            Text = "DEIN MINECRAFT-KONTO",
             Dock = DockStyle.Top,
-            Height = 28,
+            Height = 24,
             ForeColor = MutedColor,
             Font = new Font("Segoe UI", 8, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleLeft
         });
+        accountArea.Controls.Add(accountContent);
+        accountContent.Controls.Add(_loginButton);
+        var versionLabel = new Label
+        {
+            Text = $"ZERO CLIENT  ·  {Application.ProductVersion}",
+            Dock = DockStyle.Bottom,
+            Height = 24,
+            ForeColor = MutedColor,
+            Font = new Font("Segoe UI", 8),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        accountContent.Controls.Add(versionLabel);
 
         sidebar.Controls.Add(accountArea);
         sidebar.Controls.Add(nav);
@@ -373,43 +413,49 @@ internal sealed class LauncherForm : Form
         var header = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 74,
-            Padding = new Padding(24, 10, 24, 10),
-            ColumnCount = 2,
+            Height = 64,
+            Padding = new Padding(24, 8, 16, 8),
+            ColumnCount = 3,
             RowCount = 1,
-            BackColor = Color.FromArgb(10, 9, 17)
+            BackColor = CanvasColor
         };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 66));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 138));
         header.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var headerBrand = new Panel { Dock = DockStyle.Fill };
         headerBrand.Controls.Add(new Label
         {
-            Text = "ZERO CLIENT",
+            Text = "Welcome back.",
             ForeColor = Color.White,
-            Font = new Font("Segoe UI Semibold", 13, FontStyle.Bold),
+            Font = new Font("Segoe UI Semibold", 15, FontStyle.Bold),
             Location = new Point(0, 4),
             AutoSize = true
         });
         headerBrand.Controls.Add(new Label
         {
-            Text = "Premium Minecraft Launcher",
+            Text = "Ready for your next adventure?",
             ForeColor = MutedColor,
             Font = new Font("Segoe UI", 8),
             Location = new Point(1, 31),
             AutoSize = true
         });
+        headerBrand.MouseDown += BeginWindowDrag;
+        foreach (Control child in headerBrand.Controls)
+        {
+            child.MouseDown += BeginWindowDrag;
+        }
 
         header.Controls.Add(headerBrand, 0, 0);
         var search = new TextBox
         {
             Dock = DockStyle.Fill,
-            PlaceholderText = "Suche nach Modpacks, Servern oder mehr...",
-            BackColor = Color.FromArgb(18, 16, 28),
+            PlaceholderText = "Suche nach Mods, Servern oder mehr...",
+            BackColor = SecondaryColor,
             ForeColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Margin = new Padding(0, 5, 0, 5)
+            Margin = new Padding(12, 5, 12, 5)
         };
         search.KeyDown += (_, e) =>
         {
@@ -419,9 +465,24 @@ internal sealed class LauncherForm : Form
             SetStatus($"Mod-Suche: {search.Text.Trim()}");
         };
         header.Controls.Add(search, 1, 0);
+        var windowButtons = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0),
+            Padding = new Padding(0, 4, 0, 0),
+            BackColor = CanvasColor
+        };
+        windowButtons.Controls.Add(CreateWindowButton("—", () => WindowState = FormWindowState.Minimized));
+        _maximizeButton.Text = "□";
+        ConfigureWindowButton(_maximizeButton, ToggleMaximize);
+        windowButtons.Controls.Add(_maximizeButton);
+        windowButtons.Controls.Add(CreateWindowButton("×", Close, true));
+        header.Controls.Add(windowButtons, 2, 0);
 
-        var pageHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14) };
-        foreach (var name in new[] { "play", "profiles", "servers", "mods", "packs", "skins", "settings", "info" })
+        var pageHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 10, 14, 14) };
+        foreach (var name in new[] { "home", "launch", "profiles", "servers", "mods", "packs", "skins", "accounts", "settings", "info" })
         {
             var page = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = CanvasColor };
             _pages.Add(name, page);
@@ -431,11 +492,11 @@ internal sealed class LauncherForm : Form
         var bottomBar = new TableLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 84,
-            Padding = new Padding(24, 10, 24, 10),
+            Height = 72,
+            Padding = new Padding(24, 8, 24, 8),
             ColumnCount = 4,
             RowCount = 1,
-            BackColor = Color.FromArgb(10, 9, 17)
+            BackColor = CanvasColor
         };
         bottomBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
         bottomBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
@@ -454,7 +515,7 @@ internal sealed class LauncherForm : Form
         {
             Text = "●  Spielbereit",
             Dock = DockStyle.Fill,
-            ForeColor = Color.FromArgb(75, 229, 130),
+            ForeColor = SuccessColor,
             Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleCenter
         };
@@ -462,7 +523,7 @@ internal sealed class LauncherForm : Form
 
         _profileSelector.DropDownStyle = ComboBoxStyle.DropDownList;
         _profileSelector.FlatStyle = FlatStyle.Flat;
-        _profileSelector.BackColor = Color.FromArgb(18, 16, 28);
+        _profileSelector.BackColor = SecondaryColor;
         _profileSelector.ForeColor = Color.White;
         _profileSelector.Font = new Font("Segoe UI Semibold", 10, FontStyle.Bold);
         _profileSelector.Dock = DockStyle.Fill;
@@ -487,12 +548,14 @@ internal sealed class LauncherForm : Form
     {
         string symbol = pageName switch
         {
-            "play" => "▶",
+            "home" => "⌂",
+            "launch" => "✦",
             "profiles" => "▣",
             "servers" => "◎",
             "mods" => "▦",
             "packs" => "◇",
             "skins" => "◉",
+            "accounts" => "●",
             "settings" => "⚙",
             _ => "•"
         };
@@ -501,7 +564,7 @@ internal sealed class LauncherForm : Form
             Text = $"{symbol}    {text}",
             Tag = pageName,
             Dock = DockStyle.Top,
-            Height = 54,
+            Height = 48,
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(12, 0, 0, 0),
             Font = new Font("Segoe UI Semibold", 10, FontStyle.Bold),
@@ -511,16 +574,17 @@ internal sealed class LauncherForm : Form
             Cursor = Cursors.Hand
         };
         button.FlatAppearance.BorderSize = 0;
-        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(53, 32, 84);
+        button.FlatAppearance.MouseOverBackColor = AccentSoftColor;
         button.MouseEnter += (_, _) =>
         {
-            button.BackColor = Color.FromArgb(44, 24, 74);
+            button.BackColor = AccentSoftColor;
             button.ForeColor = BlueAccentColor;
         };
         button.MouseLeave += (_, _) =>
         {
-            button.BackColor = SidebarColor;
-            button.ForeColor = MutedColor;
+            bool selected = string.Equals(button.Tag as string, _activePageName, StringComparison.Ordinal);
+            button.BackColor = selected ? AccentSoftColor : SidebarColor;
+            button.ForeColor = selected ? Color.White : MutedColor;
         };
         button.Click += (_, _) => NavigateTo(pageName);
         _navigationButtons.Add(button);
@@ -530,6 +594,7 @@ internal sealed class LauncherForm : Form
 
     private void BuildPages()
     {
+        BuildHomePage();
         BuildPlayPage();
         BuildProfilesPage();
         BuildServersPage();
@@ -538,7 +603,101 @@ internal sealed class LauncherForm : Form
         BuildSkinsPage();
         BuildSettingsPage();
         BuildInfoPage();
-        NavigateTo("play");
+        BuildAccountsPage();
+        NavigateTo("home");
+    }
+
+    private static Button CreateWindowButton(string text, Action click, bool close = false)
+    {
+        var button = new Button { Text = text };
+        ConfigureWindowButton(button, click, close);
+        return button;
+    }
+
+    private static void ConfigureWindowButton(Button button, Action click, bool close = false)
+    {
+        button.Size = new Size(36, 34);
+        button.Margin = new Padding(2, 0, 2, 0);
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = close
+            ? ErrorColor
+            : SecondaryColor;
+        button.BackColor = CanvasColor;
+        button.ForeColor = Color.White;
+        button.Font = new Font("Segoe UI", close ? 16 : 12, FontStyle.Regular);
+        button.Cursor = Cursors.Hand;
+        button.Click += (_, _) => click();
+    }
+
+    private void ToggleMaximize()
+    {
+        WindowState = WindowState == FormWindowState.Maximized
+            ? FormWindowState.Normal
+            : FormWindowState.Maximized;
+        UpdateMaximizeButton();
+    }
+
+    private void UpdateMaximizeButton()
+    {
+        if (_maximizeButton.IsDisposed) return;
+        _maximizeButton.Text = WindowState == FormWindowState.Maximized ? "❐" : "□";
+    }
+
+    private void BeginWindowDrag(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        ReleaseCapture();
+        SendMessage(Handle, WmNcLButtonDown, (IntPtr)HtCaption, IntPtr.Zero);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        int cornerPreference = DwmRoundCorners;
+        try
+        {
+            _ = DwmSetWindowAttribute(Handle, DwmWindowCornerPreference, ref cornerPreference, sizeof(int));
+        }
+        catch (DllNotFoundException)
+        {
+        }
+        catch (EntryPointNotFoundException)
+        {
+        }
+    }
+
+    protected override void WndProc(ref Message message)
+    {
+        const int WmNcHitTest = 0x0084;
+        if (message.Msg == WmNcHitTest && WindowState != FormWindowState.Maximized)
+        {
+            const int resizeBorder = 6;
+            Point point = PointToClient(Cursor.Position);
+            bool left = point.X <= resizeBorder;
+            bool right = point.X >= ClientSize.Width - resizeBorder;
+            bool top = point.Y <= resizeBorder;
+            bool bottom = point.Y >= ClientSize.Height - resizeBorder;
+            int hit = (left, right, top, bottom) switch
+            {
+                (true, _, true, _) => 13,
+                (_, true, true, _) => 14,
+                (true, _, _, true) => 16,
+                (_, true, _, true) => 17,
+                (true, _, _, _) => 10,
+                (_, true, _, _) => 11,
+                (_, _, true, _) => 12,
+                (_, _, _, true) => 15,
+                _ => 1
+            };
+            if (hit != 1)
+            {
+                message.Result = (IntPtr)hit;
+                return;
+            }
+        }
+
+        base.WndProc(ref message);
     }
 
     private static Image LoadBrandLogo()
@@ -550,9 +709,273 @@ internal sealed class LauncherForm : Form
         return new Bitmap(source);
     }
 
+    private void BuildHomePage()
+    {
+        var page = _pages["home"];
+        AddPageHeading(page, "Your Minecraft hub", "Your next adventure starts here.");
+
+        var dashboard = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(8, 4, 8, 8),
+            BackColor = CanvasColor,
+            ColumnCount = 1,
+            RowCount = 2,
+            Margin = new Padding(0)
+        };
+        dashboard.RowStyles.Add(new RowStyle(SizeType.Percent, 54));
+        dashboard.RowStyles.Add(new RowStyle(SizeType.Percent, 46));
+
+        var hero = CreateCard(225);
+        hero.Dock = DockStyle.Fill;
+        hero.Margin = new Padding(0, 0, 0, 14);
+        hero.Padding = new Padding(24);
+        var heroLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = CardColor,
+            ColumnCount = 2,
+            RowCount = 1
+        };
+        heroLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 63));
+        heroLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 37));
+        heroLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        var heroCopy = new Panel { Dock = DockStyle.Fill, BackColor = CardColor };
+        heroCopy.Controls.Add(new Label
+        {
+            Text = "ZERO CLIENT",
+            ForeColor = BlueAccentColor,
+            Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold),
+            Location = new Point(0, 4),
+            AutoSize = true
+        });
+        heroCopy.Controls.Add(new Label
+        {
+            Text = "Your Minecraft experience starts here.",
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI Semibold", 20, FontStyle.Bold),
+            Location = new Point(0, 32),
+            Size = new Size(460, 64)
+        });
+        heroCopy.Controls.Add(new Label
+        {
+            Text = "A launcher built around your worlds, profiles and favorite mods.",
+            ForeColor = MutedColor,
+            Font = new Font("Segoe UI", 9),
+            Location = new Point(2, 105),
+            Size = new Size(450, 42)
+        });
+        _homeAvatar.Size = new Size(42, 42);
+        _homeAvatar.Location = new Point(2, 148);
+        _homeAvatar.SizeMode = PictureBoxSizeMode.Zoom;
+        _homeAvatar.BackColor = SecondaryColor;
+        using (var avatarPath = CardPanel.CreateRoundedPath(new Rectangle(0, 0, 42, 42), 21))
+        {
+            _homeAvatar.Region = new Region(avatarPath);
+        }
+        heroCopy.Controls.Add(_homeAvatar);
+        var accountDetail = new Label
+        {
+            Text = "Minecraft account",
+            ForeColor = MutedColor,
+            Font = new Font("Segoe UI", 8),
+            Location = new Point(56, 148),
+            Size = new Size(290, 20)
+        };
+        heroCopy.Controls.Add(accountDetail);
+        _homeAccountHint.Text = "Sign in to sync your Minecraft profile.";
+        _homeAccountHint.ForeColor = Color.White;
+        _homeAccountHint.Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold);
+        _homeAccountHint.Location = new Point(56, 167);
+        _homeAccountHint.Size = new Size(330, 20);
+        heroCopy.Controls.Add(_homeAccountHint);
+        heroLayout.Controls.Add(heroCopy, 0, 0);
+
+        var launchDetails = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = SecondaryColor,
+            Padding = new Padding(18),
+            ColumnCount = 1,
+            RowCount = 5
+        };
+        launchDetails.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        launchDetails.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        launchDetails.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
+        launchDetails.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+        launchDetails.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        launchDetails.Controls.Add(CardCaption("ACTIVE PROFILE", 0, 0), 0, 0);
+        _homeProfileValue.Text = "Loading profile…";
+        _homeProfileValue.ForeColor = Color.White;
+        _homeProfileValue.Font = new Font("Segoe UI Semibold", 13, FontStyle.Bold);
+        _homeProfileValue.Dock = DockStyle.Fill;
+        launchDetails.Controls.Add(_homeProfileValue, 0, 1);
+        _homeVersionValue.ForeColor = MutedColor;
+        _homeVersionValue.Dock = DockStyle.Fill;
+        launchDetails.Controls.Add(_homeVersionValue, 0, 2);
+        var readyLabel = new Label
+        {
+            Text = "●  Installation ready",
+            ForeColor = SuccessColor,
+            Dock = DockStyle.Fill,
+            Font = new Font("Segoe UI", 8, FontStyle.Bold)
+        };
+        launchDetails.Controls.Add(readyLabel, 0, 3);
+        _homeLaunchButton.Text = "PLAY NOW";
+        _homeLaunchButton.Dock = DockStyle.Fill;
+        _homeLaunchButton.Margin = new Padding(0, 7, 0, 0);
+        StyleButton(_homeLaunchButton, true);
+        _homeLaunchButton.Click += async (_, _) => await LaunchSelectedProfileAsync();
+        launchDetails.Controls.Add(_homeLaunchButton, 0, 4);
+        heroLayout.Controls.Add(launchDetails, 1, 0);
+        hero.Controls.Add(heroLayout);
+        dashboard.Controls.Add(hero, 0, 0);
+
+        var lowerCards = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = CanvasColor,
+            ColumnCount = 3,
+            RowCount = 1,
+            Margin = new Padding(0)
+        };
+        lowerCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+        lowerCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
+        lowerCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+        lowerCards.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        var newsCard = CreateCard(180);
+        newsCard.Dock = DockStyle.Fill;
+        newsCard.Margin = new Padding(0, 0, 12, 0);
+        newsCard.Padding = new Padding(18);
+        newsCard.Controls.Add(CardCaption("NEWS", 18, 16));
+        newsCard.Controls.Add(new Label
+        {
+            Text = "Updates for your client",
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI Semibold", 12, FontStyle.Bold),
+            Location = new Point(18, 48),
+            AutoSize = true
+        });
+        newsCard.Controls.Add(new Label
+        {
+            Text = "See the latest ZERO CLIENT improvements and release notes.",
+            ForeColor = MutedColor,
+            Location = new Point(18, 82),
+            Size = new Size(245, 50)
+        });
+        var newsButton = new Button { Text = "VIEW UPDATES", Location = new Point(18, 142), Size = new Size(150, 34) };
+        StyleButton(newsButton, false);
+        newsButton.Click += (_, _) => NavigateTo("info");
+        newsCard.Controls.Add(newsButton);
+        lowerCards.Controls.Add(newsCard, 0, 0);
+
+        var quickCard = CreateCard(180);
+        quickCard.Dock = DockStyle.Fill;
+        quickCard.Margin = new Padding(0, 0, 12, 0);
+        quickCard.Padding = new Padding(18);
+        quickCard.Controls.Add(CardCaption("QUICK ACCESS", 18, 16));
+        AddHomeShortcut(quickCard, "MODS", "mods", new Point(18, 50));
+        AddHomeShortcut(quickCard, "COSMETICS", "skins", new Point(136, 50));
+        AddHomeShortcut(quickCard, "SERVERS", "servers", new Point(18, 99));
+        AddHomeShortcut(quickCard, "PROFILES", "profiles", new Point(136, 99));
+        lowerCards.Controls.Add(quickCard, 1, 0);
+
+        var statsCard = CreateCard(180);
+        statsCard.Dock = DockStyle.Fill;
+        statsCard.Margin = new Padding(0);
+        statsCard.Padding = new Padding(18);
+        statsCard.Controls.Add(CardCaption("YOUR CLIENT", 18, 16));
+        _homeModsValue.Location = new Point(18, 52);
+        _homeModsValue.Size = new Size(200, 26);
+        _homeModsValue.ForeColor = Color.White;
+        _homeModsValue.Font = new Font("Segoe UI Semibold", 11, FontStyle.Bold);
+        statsCard.Controls.Add(_homeModsValue);
+        _homeRecentValue.Location = new Point(18, 88);
+        _homeRecentValue.Size = new Size(200, 48);
+        _homeRecentValue.ForeColor = MutedColor;
+        _homeRecentValue.Font = new Font("Segoe UI", 8);
+        statsCard.Controls.Add(_homeRecentValue);
+        _homeAccountValue.Location = new Point(18, 144);
+        _homeAccountValue.Size = new Size(200, 24);
+        _homeAccountValue.ForeColor = BlueAccentColor;
+        _homeAccountValue.Font = new Font("Segoe UI", 8, FontStyle.Bold);
+        statsCard.Controls.Add(_homeAccountValue);
+        lowerCards.Controls.Add(statsCard, 2, 0);
+
+        dashboard.Controls.Add(lowerCards, 0, 1);
+        page.Controls.Add(dashboard);
+        RefreshHomeDashboard();
+    }
+
+    private void AddHomeShortcut(Control parent, string text, string pageName, Point location)
+    {
+        var button = new Button { Text = text, Location = location, Size = new Size(108, 38) };
+        StyleButton(button, false);
+        button.Click += (_, _) => NavigateTo(pageName);
+        parent.Controls.Add(button);
+    }
+
+    private void RefreshHomeDashboard()
+    {
+        if (!_pages.ContainsKey("home")) return;
+        var profile = GetActiveProfile();
+        _homeProfileValue.Text = profile?.Name ?? "No profile selected";
+        _homeVersionValue.Text = profile is null
+            ? "Create a profile to get started."
+            : $"Minecraft {profile.MinecraftVersion}  ·  {profile.Loader}";
+        _homeModsValue.Text = $"{_modsList.Items.Count} installed mods";
+        LauncherProfile? recent = GetProfilesByRecency().FirstOrDefault();
+        _homeRecentValue.Text = recent is null
+            ? "No recent activity yet."
+            : $"Recent: {recent.Name}\r\n{recent.MinecraftVersion}";
+        _homeAccountValue.Text = _session is null ? "Account not connected" : $"Signed in: {_session.Username}";
+        _homeAccountHint.Text = _session is null
+            ? "Sign in to sync your Minecraft profile."
+            : $"Signed in as {_session.Username}.";
+        _homeLaunchButton.Enabled = _launchButton.Enabled;
+        _accountStatusValue.Text = _session is null
+            ? "Not connected to a Minecraft account."
+            : $"Signed in as {_session.Username}.";
+
+        Image? existing = _homeAvatar.Image;
+        _homeAvatar.Image = _loginButton.Image is null ? null : (Image)_loginButton.Image.Clone();
+        existing?.Dispose();
+    }
+
+    private void BuildAccountsPage()
+    {
+        var page = _pages["accounts"];
+        AddPageHeading(page, "Accounts", "Manage the Microsoft account used to launch Minecraft.");
+        var card = CreateCard(230);
+        card.Dock = DockStyle.Top;
+        card.Margin = new Padding(8, 8, 8, 14);
+        card.Padding = new Padding(24);
+        card.Controls.Add(CardCaption("MICROSOFT ACCOUNT", 24, 20));
+        _accountStatusValue.Text = "Not connected to a Minecraft account.";
+        _accountStatusValue.ForeColor = Color.White;
+        _accountStatusValue.Font = new Font("Segoe UI Semibold", 13, FontStyle.Bold);
+        _accountStatusValue.Location = new Point(24, 62);
+        _accountStatusValue.Size = new Size(700, 32);
+        card.Controls.Add(_accountStatusValue);
+        card.Controls.Add(new Label
+        {
+            Text = "Sign in with the Microsoft account that owns Minecraft Java Edition. Your account is only used for authentication and game launch.",
+            ForeColor = MutedColor,
+            Location = new Point(24, 104),
+            Size = new Size(720, 48)
+        });
+        var signIn = new Button { Text = "Microsoft anmelden", Location = new Point(24, 166), Size = new Size(220, 42) };
+        StyleButton(signIn, true);
+        signIn.Click += async (_, _) => await AuthenticateAsync();
+        card.Controls.Add(signIn);
+        page.Controls.Add(card);
+    }
+
     private void BuildPlayPage()
     {
-        var page = _pages["play"];
+        var page = _pages["launch"];
         var dashboard = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -602,7 +1025,7 @@ internal sealed class LauncherForm : Form
         {
             Dock = DockStyle.Fill,
             Text = "●   WILLKOMMEN ZURÜCK!",
-            ForeColor = Color.FromArgb(196, 120, 255),
+            ForeColor = BlueAccentColor,
             Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleLeft
         }, 0, 1);
@@ -713,7 +1136,7 @@ internal sealed class LauncherForm : Form
             {
                 Text = "MINECRAFT MOD",
                 Dock = DockStyle.Fill,
-                ForeColor = Color.FromArgb(196, 120, 255),
+                ForeColor = BlueAccentColor,
                 Font = new Font("Segoe UI Semibold", 10, FontStyle.Bold),
                 UseMnemonic = false,
                 AutoEllipsis = true,
@@ -798,7 +1221,7 @@ internal sealed class LauncherForm : Form
         _releaseNotes.ReadOnly = true;
         _releaseNotes.ScrollBars = ScrollBars.Vertical;
         _releaseNotes.BorderStyle = BorderStyle.FixedSingle;
-        _releaseNotes.BackColor = Color.FromArgb(18, 16, 28);
+        _releaseNotes.BackColor = SecondaryColor;
         _releaseNotes.ForeColor = Color.White;
         _releaseNotes.Font = new Font("Segoe UI", 9);
         _releaseNotes.Dock = DockStyle.Fill;
@@ -877,7 +1300,7 @@ internal sealed class LauncherForm : Form
 
         _profileList.DrawMode = DrawMode.OwnerDrawFixed;
         _profileList.ItemHeight = 58;
-        _profileList.BackColor = Color.FromArgb(18, 16, 28);
+        _profileList.BackColor = SecondaryColor;
         _profileList.ForeColor = Color.White;
         _profileList.BorderStyle = BorderStyle.None;
         _profileList.Dock = DockStyle.Fill;
@@ -988,7 +1411,7 @@ internal sealed class LauncherForm : Form
             Dock = DockStyle.Fill
         }, 0, 1);
         _serverList.Dock = DockStyle.Fill;
-        _serverList.BackColor = Color.FromArgb(18, 16, 28);
+        _serverList.BackColor = SecondaryColor;
         _serverList.ForeColor = Color.White;
         _serverList.BorderStyle = BorderStyle.None;
         _serverList.IntegralHeight = false;
@@ -1377,7 +1800,7 @@ internal sealed class LauncherForm : Form
         previewLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         var previewCaption = CardCaption("3D-VORSCHAU  ·  MIT DER MAUS DREHEN", 0, 0);
         previewCaption.Dock = DockStyle.Fill;
-        _skinPreview.BackColor = Color.FromArgb(18, 16, 28);
+        _skinPreview.BackColor = SecondaryColor;
         _skinPreview.Dock = DockStyle.Fill;
         _skinPreview.Margin = new Padding(24, 8, 24, 8);
         previewLayout.Controls.Add(previewCaption, 0, 0);
@@ -1424,7 +1847,7 @@ internal sealed class LauncherForm : Form
         _skinModelSelector.DropDownStyle = ComboBoxStyle.DropDownList;
         _skinModelSelector.Items.AddRange(["Steve (klassisch)", "Alex (schlank)"]);
         _skinModelSelector.SelectedIndex = 0;
-        _skinModelSelector.BackColor = Color.FromArgb(20, 18, 30);
+        _skinModelSelector.BackColor = SecondaryColor;
         _skinModelSelector.ForeColor = Color.White;
         _skinModelSelector.Dock = DockStyle.Fill;
         _skinModelSelector.SelectedIndexChanged += (_, _) =>
@@ -1437,7 +1860,7 @@ internal sealed class LauncherForm : Form
         var libraryCaption = CardCaption("GESPEICHERTE SKINS", 0, 0);
         libraryCaption.Dock = DockStyle.Fill;
         _savedSkinsSelector.DropDownStyle = ComboBoxStyle.DropDownList;
-        _savedSkinsSelector.BackColor = Color.FromArgb(20, 18, 30);
+        _savedSkinsSelector.BackColor = SecondaryColor;
         _savedSkinsSelector.ForeColor = Color.White;
         _savedSkinsSelector.Dock = DockStyle.Fill;
         _savedSkinsSelector.SelectedIndexChanged += (_, _) => SelectSavedSkin();
@@ -1449,6 +1872,10 @@ internal sealed class LauncherForm : Form
         var uploadButton = new Button { Text = "Skin verwenden", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
         StyleButton(uploadButton, true);
         uploadButton.Click += async (_, _) => await UploadSkinAsync();
+
+        var packsButton = new Button { Text = "Ressourcenpacks & Shader", Dock = DockStyle.Fill, Margin = new Padding(0, 2, 0, 2) };
+        StyleButton(packsButton, false);
+        packsButton.Click += (_, _) => NavigateTo("packs");
 
         var skinPrivacy = new Label
         {
@@ -1463,6 +1890,7 @@ internal sealed class LauncherForm : Form
         controlsLayout.Controls.Add(_savedSkinsSelector, 0, 4);
         controlsLayout.Controls.Add(selectButton, 0, 5);
         controlsLayout.Controls.Add(uploadButton, 0, 6);
+        controlsLayout.Controls.Add(packsButton, 0, 7);
         controlsLayout.Controls.Add(skinPrivacy, 0, 8);
         controlsCard.Controls.Add(controlsLayout);
         columns.Controls.Add(controlsCard, 1, 0);
@@ -2096,7 +2524,7 @@ internal sealed class LauncherForm : Form
             else
             {
                 WindowState = FormWindowState.Normal;
-                Size = new Size(1320, 850);
+                Size = new Size(1200, 760);
                 CenterToScreen();
             }
             SetStatus(_state.StartFullscreen
@@ -2641,6 +3069,7 @@ internal sealed class LauncherForm : Form
         _loginButton.Text = $"Angemeldet: {session.Username}";
         _loginButton.AccessibleDescription = "Der Minecraft-Spielerkopf wird geladen.";
         _accountToolTip.SetToolTip(_loginButton, "Der Minecraft-Spielerkopf wird geladen.");
+        RefreshHomeDashboard();
 
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         _accountHeadLoad = cancellation;
@@ -2695,6 +3124,7 @@ internal sealed class LauncherForm : Form
         Image? previous = _loginButton.Image;
         _loginButton.Image = head;
         previous?.Dispose();
+        RefreshHomeDashboard();
     }
 
     private async Task<List<string>> PrepareRequiredModsAsync(LauncherProfile profile, string modsDirectory)
@@ -3235,6 +3665,7 @@ internal sealed class LauncherForm : Form
 
         RefreshProfileDetails();
         RefreshModsList();
+        RefreshHomeDashboard();
     }
 
     private void RefreshProfileDetails()
@@ -4243,14 +4674,19 @@ internal sealed class LauncherForm : Form
             page.Visible = false;
         }
 
+        _activePageName = pageName;
         selectedPage.Visible = true;
         selectedPage.BringToFront();
         AnimatePageIn(selectedPage);
+        if (pageName == "home")
+        {
+            RefreshHomeDashboard();
+        }
         foreach (var button in _navigationButtons)
         {
             bool selected = string.Equals(button.Tag as string, pageName, StringComparison.Ordinal);
             button.BackColor = selected ? AccentSoftColor : SidebarColor;
-            button.ForeColor = selected ? BlueAccentColor : MutedColor;
+            button.ForeColor = selected ? Color.White : MutedColor;
         }
     }
 
@@ -4353,14 +4789,14 @@ internal sealed class LauncherForm : Form
     {
         button.FlatStyle = FlatStyle.Flat;
         button.FlatAppearance.BorderSize = isPrimary ? 0 : 1;
-        button.FlatAppearance.BorderColor = Color.FromArgb(64, 51, 84);
+        button.FlatAppearance.BorderColor = BorderColor;
         button.FlatAppearance.MouseOverBackColor = isPrimary
-            ? ControlPaint.Light(AccentColor, 0.18f)
-            : Color.FromArgb(49, 45, 63);
+            ? BlueAccentColor
+            : SecondaryColor;
         button.FlatAppearance.MouseDownBackColor = isPrimary
             ? ControlPaint.Dark(AccentColor, 0.18f)
-            : Color.FromArgb(25, 23, 35);
-        button.BackColor = isPrimary ? AccentColor : Color.FromArgb(17, 29, 22);
+            : BorderColor;
+        button.BackColor = isPrimary ? AccentColor : SecondaryColor;
         button.ForeColor = Color.White;
         button.Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold);
         button.Cursor = Cursors.Hand;
@@ -4368,8 +4804,8 @@ internal sealed class LauncherForm : Form
 
     private static void StyleActionButton(Button button, bool isPrimary)
     {
-        Color normal = isPrimary ? AccentColor : Color.FromArgb(35, 32, 45);
-        Color hover = isPrimary ? ControlPaint.Light(AccentColor, 0.18f) : Color.FromArgb(49, 45, 63);
+        Color normal = isPrimary ? AccentColor : SecondaryColor;
+        Color hover = isPrimary ? BlueAccentColor : BorderColor;
         button.FlatStyle = FlatStyle.Flat;
         button.FlatAppearance.BorderSize = 0;
         button.FlatAppearance.MouseOverBackColor = hover;
@@ -4406,7 +4842,7 @@ internal sealed class LauncherForm : Form
 
         var profile = (LauncherProfile)_profileList.Items[e.Index]!;
         bool selected = (e.State & DrawItemState.Selected) != 0;
-        using var brush = new SolidBrush(selected ? AccentSoftColor : Color.FromArgb(18, 16, 28));
+        using var brush = new SolidBrush(selected ? AccentSoftColor : SecondaryColor);
         using var titleFont = new Font("Segoe UI Semibold", 10, FontStyle.Bold);
         e.Graphics.FillRectangle(brush, e.Bounds);
         int textLeft = e.Bounds.Left + 14;
@@ -4445,21 +4881,20 @@ internal sealed class LauncherForm : Form
         using var path = CardPanel.CreateRoundedPath(cardBounds, 14);
         using var cardBrush = new LinearGradientBrush(
             cardBounds,
-            selected ? Color.FromArgb(58, 35, 91) : Color.FromArgb(24, 21, 34),
-            selected ? Color.FromArgb(35, 25, 55) : Color.FromArgb(17, 15, 25),
+            selected ? AccentSoftColor : CardColor,
+            selected ? SecondaryColor : SidebarColor,
             28f);
         e.Graphics.FillPath(cardBrush, path);
-        using var border = new Pen(selected ? Color.FromArgb(139, 53, 255) :
-            Color.FromArgb(49, 44, 62), 1);
+        using var border = new Pen(selected ? AccentColor : BorderColor, 1);
         e.Graphics.DrawPath(border, path);
         if (_modsList.Items[e.Index] is not ModListItem item) return;
 
         var preview = new Rectangle(cardBounds.Left + 14, cardBounds.Top + 13, 64, 64);
         using var previewPath = CardPanel.CreateRoundedPath(preview, 10);
         using var previewBrush = new LinearGradientBrush(
-            preview, Color.FromArgb(139, 53, 255), Color.FromArgb(35, 25, 55), 35f);
+            preview, AccentColor, SecondaryColor, 35f);
         e.Graphics.FillPath(previewBrush, previewPath);
-        using var previewBorder = new Pen(Color.FromArgb(184, 112, 255), 1);
+        using var previewBorder = new Pen(BlueAccentColor, 1);
         e.Graphics.DrawPath(previewBorder, previewPath);
         using var cube = new SolidBrush(Color.FromArgb(220, 245, 255));
         e.Graphics.FillPolygon(cube,
@@ -4517,6 +4952,7 @@ internal sealed class LauncherForm : Form
         _busy = busy;
         _launchButton.Enabled = !busy && _versions.Count > 0 && GetActiveProfile() is not null;
         _heroLaunchButton.Enabled = _launchButton.Enabled;
+        _homeLaunchButton.Enabled = _launchButton.Enabled;
         _loginButton.Enabled = !busy;
         _profileSelector.Enabled = !busy;
         _profileList.Enabled = !busy;
@@ -4828,7 +5264,7 @@ internal sealed class CardPanel : Panel
 
     [System.ComponentModel.DesignerSerializationVisibility(
         System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Color BorderColor { get; set; } = Color.FromArgb(64, 51, 84);
+    public Color BorderColor { get; set; } = Color.FromArgb(39, 40, 56);
 
     public CardPanel()
     {
