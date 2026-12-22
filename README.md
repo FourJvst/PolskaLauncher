@@ -9,6 +9,7 @@ Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
 - Profile als ZIP exportieren und importieren; Spielwelten werden nur auf Wunsch geteilt.
 - Automatische, begrenzte Sicherungspunkte für Mods und Einstellungen mit Profil-Rollback.
 - Spielzeit je Profil erfassen und in der Launcher-Übersicht anzeigen.
+- Modrinth-Mods auf verfügbare Updates und Minecraft-/Loader-Kompatibilität prüfen; Downloads mit Fortschritt und Geschwindigkeit anzeigen.
 - Zuletzt gestartete Profile in der Profilübersicht nach vorne sortieren.
 - Launcher beim Minecraft-Start optional minimieren.
 - Aktuelle Release-Änderungen direkt im Info-Bereich des Launchers lesen.
@@ -131,15 +132,23 @@ Startknopf und Skinmodell bleiben dabei in einer gut bedienbaren Größe.
   nicht geladen werden kann, erscheint stattdessen ein Platzhalter.
   Vor dem Download werden eine stabile passende Version
   und ihre erforderlichen Abhängigkeiten geprüft und angezeigt. Dateien
-  werden per SHA-512 geprüft und nur nach Bestätigung installiert;
-  vorhandene abweichende Dateien werden dabei nicht überschrieben.
-  Bereits installierte andere Versionen und Konflikte zwischen Mods können
-  nicht vollständig erkannt werden und müssen gegebenenfalls geprüft werden.
+  werden per SHA-512 geprüft und nur nach Bestätigung installiert; während
+  des Downloads zeigt der Launcher Fortschritt und Geschwindigkeit in MB/s an.
+  Vorhandene abweichende Dateien werden dabei nicht überschrieben.
+  „Updates & Kompatibilität prüfen“ erkennt installierte Modrinth-Dateien über
+  ihren SHA-512-Hash und vergleicht Minecraft-Version, Loader und neueste
+  stabile Version. Nicht auf Modrinth erkannte Mods werden als ungeprüft
+  ausgewiesen. Verfügbare Updates werden nur angezeigt, nicht automatisch
+  installiert. Nach Bestätigung werden nur Hashes an Modrinth gesendet;
+  Dateien und Kontodaten werden nicht übertragen. Abhängigkeiten und Konflikte
+  zwischen Mods werden nicht bewertet.
 - Unter „Packs & Shader“ Ressourcenpakete und Shader auf Modrinth suchen.
   Die Suche filtert nach der Minecraft-Version des aktiven Profils und zeigt
   Bilder, Beschreibungen, Autoren und Downloadzahlen. Nach Bestätigung wird
   eine stabile ZIP-Version (maximal 512 MB) mit SHA-512-Prüfung in den
   profilbezogenen Ordner `resourcepacks` bzw. `shaderpacks` installiert.
+  Während des Downloads zeigt der Launcher Fortschritt und Geschwindigkeit
+  in MB/s an.
   Vorhandene abweichende Dateien werden nicht überschrieben. Auf benötigte
   Abhängigkeiten wird hingewiesen; sie werden nicht automatisch installiert.
   Shader benötigen zusätzlich eine passende Shader-Mod wie Iris oder OptiFine;

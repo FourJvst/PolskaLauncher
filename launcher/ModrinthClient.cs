@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -122,7 +123,7 @@ internal sealed class ModrinthClient
     }
 
     public async Task InstallArchiveAsync(string directory, ResolvedModrinthPack pack,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, IProgress<string>? progress = null)
     {
         if (!IsSafeFileName(pack.FileName, ".zip"))
             throw new InvalidDataException("Ungültiger Pack-Dateiname.");
@@ -132,13 +133,56 @@ internal sealed class ModrinthClient
         try
         {
             await DownloadAndVerifyAsync(pack.FileName, pack.DownloadUri, pack.Sha512,
-                temporaryPath, MaximumPackBytes, cancellationToken);
+                temporaryPath, MaximumPackBytes, cancellationToken, progress);
             File.Move(temporaryPath, Path.Combine(directory, pack.FileName), false);
         }
         finally
         {
             if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
         }
+    }
+
+    public async Task<ModrinthUpdateCheck> CheckInstalledModAsync(
+        string filePath, string minecraftVersion, ModLoader loader,
+        CancellationToken cancellationToken = default)
+    {
+        string loaderName = GetLoaderName(loader);
+        await using var file = File.OpenRead(filePath);
+        string installedHash = Convert.ToHexString(
+            await SHA512.HashDataAsync(file, cancellationToken)).ToLowerInvariant();
+        string path = $"version_file/{installedHash}?algorithm=sha512";
+        ModrinthVersion installed;
+        try
+        {
+            installed = await GetJsonAsync<ModrinthVersion>(new Uri(ApiBaseUri, path), cancellationToken);
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            return new ModrinthUpdateCheck(false, false, null, null, false);
+        }
+
+        if (string.IsNullOrWhiteSpace(installed.ProjectId) ||
+            string.IsNullOrWhiteSpace(installed.Id) ||
+            !installed.Files.Any(item => item.Hashes.TryGetValue("sha512", out string? hash) &&
+                string.Equals(hash, installedHash, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidDataException("Modrinth konnte die installierte Mod-Datei nicht zuverlässig zuordnen.");
+        }
+
+        bool currentCompatible =
+            installed.GameVersions.Contains(minecraftVersion, StringComparer.OrdinalIgnoreCase) &&
+            installed.Loaders.Contains(loaderName, StringComparer.OrdinalIgnoreCase);
+        var latest = await FindLatestCompatibleVersionOrNullAsync(
+            installed.ProjectId, minecraftVersion, loaderName, cancellationToken);
+        bool updateAvailable = latest is not null &&
+            !string.Equals(latest.Id, installed.Id, StringComparison.Ordinal) &&
+            latest.DatePublished > installed.DatePublished;
+        return new ModrinthUpdateCheck(
+            true,
+            currentCompatible,
+            installed.VersionNumber,
+            latest?.VersionNumber,
+            updateAvailable);
     }
 
     public async Task<IReadOnlyList<ResolvedModrinthMod>> ResolveModAsync(
@@ -279,7 +323,7 @@ internal sealed class ModrinthClient
                 var mod = mods[index];
                 progress?.Report($"Lade {index + 1}/{mods.Count}: {mod.DisplayName} …");
                 await DownloadAndVerifyAsync(mod.FileName, mod.DownloadUri, mod.Sha512,
-                    Path.Combine(downloadDirectory, mod.FileName), MaximumModBytes, cancellationToken);
+                    Path.Combine(downloadDirectory, mod.FileName), MaximumModBytes, cancellationToken, progress);
             }
 
             var committed = new List<InstallRecord>();
@@ -497,7 +541,7 @@ internal sealed class ModrinthClient
 
     private static async Task DownloadAndVerifyAsync(
         string fileName, Uri downloadUri, string sha512, string destination,
-        long maximumBytes, CancellationToken cancellationToken)
+        long maximumBytes, CancellationToken cancellationToken, IProgress<string>? progress = null)
     {
         using var response = await HttpClient.GetAsync(
             downloadUri,
@@ -528,6 +572,8 @@ internal sealed class ModrinthClient
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA512);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
         long totalBytes = 0;
+        long lastProgressMilliseconds = -250;
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             while (true)
@@ -546,6 +592,18 @@ internal sealed class ModrinthClient
 
                 hash.AppendData(buffer, 0, count);
                 await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+                if (stopwatch.ElapsedMilliseconds - lastProgressMilliseconds >= 250)
+                {
+                    long? expectedBytes = response.Content.Headers.ContentLength;
+                    string amount = expectedBytes is > 0
+                        ? $"{Math.Min(100, totalBytes * 100 / expectedBytes.Value)}% " +
+                          $"({totalBytes / 1_000_000d:F1}/{expectedBytes.Value / 1_000_000d:F1} MB)"
+                        : $"{totalBytes / 1_000_000d:F1} MB";
+                    double megabytesPerSecond = totalBytes / Math.Max(stopwatch.Elapsed.TotalSeconds, 0.001) /
+                                                1_000_000d;
+                    progress?.Report($"Lade {fileName}: {amount} · {megabytesPerSecond:F1} MB/s");
+                    lastProgressMilliseconds = stopwatch.ElapsedMilliseconds;
+                }
             }
         }
         finally
@@ -553,6 +611,7 @@ internal sealed class ModrinthClient
             ArrayPool<byte>.Shared.Return(buffer);
         }
 
+        progress?.Report($"Prüfe Download von {fileName} …");
         string actualHash = Convert.ToHexString(hash.GetHashAndReset());
         if (!string.Equals(actualHash, sha512, StringComparison.OrdinalIgnoreCase))
         {
@@ -758,3 +817,6 @@ internal sealed record ModrinthSearchResult(
 }
 
 internal sealed record ModrinthSearchPage(IReadOnlyList<ModrinthSearchResult> Hits, int TotalHits);
+internal sealed record ModrinthUpdateCheck(
+    bool IsModrinth, bool CurrentCompatible, string? CurrentVersion,
+    string? LatestCompatibleVersion, bool UpdateAvailable);

@@ -74,6 +74,7 @@ internal sealed class LauncherForm : Form
     private readonly HashSet<string> _invalidProfileIcons = new(StringComparer.Ordinal);
     private readonly ListBox _modsList = new();
     private readonly Button _toggleModButton = new();
+    private readonly Button _checkModUpdatesButton = new();
     private readonly SkinPreview3D _skinPreview = new();
     private readonly SkinPreview3D _playSkinPreview = new();
     private readonly Label _skinFileLabel = new();
@@ -1207,10 +1208,11 @@ internal sealed class LauncherForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 8,
+            RowCount = 9,
             BackColor = CardColor
         };
         actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         actionsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
@@ -1230,6 +1232,13 @@ internal sealed class LauncherForm : Form
         StyleButton(_toggleModButton, false);
         _toggleModButton.Click += async (_, _) => await ToggleSelectedModAsync();
         _modsList.SelectedIndexChanged += (_, _) => UpdateModToggle();
+        UpdateModToggle();
+
+        _checkModUpdatesButton.Text = "Updates & Kompatibilität prüfen";
+        _checkModUpdatesButton.Dock = DockStyle.Fill;
+        _checkModUpdatesButton.Margin = new Padding(0, 4, 0, 4);
+        StyleButton(_checkModUpdatesButton, false);
+        _checkModUpdatesButton.Click += async (_, _) => await CheckInstalledModUpdatesAsync();
         UpdateModToggle();
 
         var removeButton = new Button { Text = "Aus Liste entfernen", Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4) };
@@ -1271,7 +1280,8 @@ internal sealed class LauncherForm : Form
         actionsLayout.Controls.Add(removeButton, 0, 4);
         actionsLayout.Controls.Add(openFolderButton, 0, 5);
         actionsLayout.Controls.Add(performancePackButton, 0, 6);
-        actionsLayout.Controls.Add(performanceHint, 0, 7);
+        actionsLayout.Controls.Add(_checkModUpdatesButton, 0, 7);
+        actionsLayout.Controls.Add(performanceHint, 0, 8);
         actionsCard.Controls.Add(actionsLayout);
         columns.Controls.Add(actionsCard, 1, 0);
     }
@@ -3267,6 +3277,7 @@ internal sealed class LauncherForm : Form
         var profile = GetActiveProfile();
         if (profile is null)
         {
+            UpdateModToggle();
             return;
         }
 
@@ -3288,18 +3299,22 @@ internal sealed class LauncherForm : Form
             ShowError("Mods konnten nicht geladen werden", exception);
         }
         _modsList.Invalidate();
+        UpdateModToggle();
     }
 
     private void UpdateModToggle()
     {
         var item = _modsList.SelectedItem as ModListItem;
-        bool running = GetActiveProfile() is LauncherProfile profile &&
+        var profile = GetActiveProfile();
+        bool running = profile is not null &&
                        _runningGameProfiles.Values.Contains(profile.Id, StringComparer.Ordinal);
         _toggleModButton.Text = item is null ? "Mod aktivieren / deaktivieren" :
             !item.Enabled ? "Mod aktivieren" :
             item.MetadataError is not null ? "Mod konnte nicht geprüft werden" :
             item.Required ? "Pflicht-Mod · immer aktiv" : "Mod deaktivieren";
         _toggleModButton.Enabled = !_busy && !running && item is not null && (!item.Required || !item.Enabled);
+        _checkModUpdatesButton.Enabled = !_busy && !running && profile is not null &&
+            profile.Loader != ModLoader.Vanilla && _modsList.Items.Count > 0;
     }
 
     private async Task ToggleSelectedModAsync()
@@ -3659,7 +3674,7 @@ internal sealed class LauncherForm : Form
 
             if (!await CreateRestorePointBeforeChangesAsync(profile)) return;
             SetStatus($"Lade {selected.Title} herunter …");
-            await client.InstallArchiveAsync(directory, pack, _closing.Token);
+            await client.InstallArchiveAsync(directory, pack, _closing.Token, new Progress<string>(SetStatus));
             SetStatus($"Pack für {profile.Name} installiert.");
         }
         catch (OperationCanceledException) when (_closing.IsCancellationRequested)
@@ -3768,6 +3783,156 @@ internal sealed class LauncherForm : Form
         finally
         {
             SetBusy(false);
+        }
+    }
+
+    private async Task CheckInstalledModUpdatesAsync()
+    {
+        if (_busy)
+        {
+            SetStatus("Bitte warte, bis der laufende Vorgang abgeschlossen ist.");
+            return;
+        }
+
+        var profile = GetActiveProfile();
+        if (profile is null || profile.Loader == ModLoader.Vanilla)
+        {
+            SetStatus("Wähle ein Fabric-, Forge- oder NeoForge-Profil aus.");
+            return;
+        }
+        if (!EnsureProfileStopped(profile, "Mods prüfst")) return;
+
+        List<ModListItem> mods;
+        try
+        {
+            mods = ModManager.List(profile, _profileStore.GetModsDirectory(profile)).ToList();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ShowError("Mods konnten nicht geprüft werden", exception);
+            return;
+        }
+
+        if (mods.Count == 0)
+        {
+            MessageBox.Show(this, "Im aktiven Profil sind keine Mods installiert.",
+                "Mod-Updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        if (MessageBox.Show(this,
+                "Für die Prüfung werden die SHA-512-Prüfsummen deiner Mod-Dateien an Modrinth gesendet, " +
+                "um veröffentlichte Versionen und Kompatibilität nachzuschlagen. Die Dateien selbst und " +
+                "Kontodaten werden nicht übertragen. Fortfahren?",
+                "Modrinth-Prüfung bestätigen",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question) != DialogResult.Yes)
+        {
+            SetStatus("Modprüfung abgebrochen.");
+            return;
+        }
+
+        SetBusy(true, $"Prüfe {mods.Count} Mod-Dateien auf Modrinth …");
+        var checks = new List<(ModListItem Item, ModrinthUpdateCheck? Result, string? Error)>();
+        try
+        {
+            var client = new ModrinthClient();
+            string directory = _profileStore.GetModsDirectory(profile);
+            for (int index = 0; index < mods.Count; index++)
+            {
+                ModListItem item = mods[index];
+                SetStatus($"Prüfe Mod {index + 1}/{mods.Count}: {item.DisplayName} …");
+                try
+                {
+                    var result = await client.CheckInstalledModAsync(
+                        Path.Combine(directory, item.FileName),
+                        profile.MinecraftVersion,
+                        profile.Loader,
+                        _closing.Token);
+                    checks.Add((item, result, null));
+                }
+                catch (OperationCanceledException) when (_closing.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception exception) when (exception is HttpRequestException or IOException or
+                                                   UnauthorizedAccessException or InvalidDataException or
+                                                   System.Text.Json.JsonException or TaskCanceledException)
+                {
+                    Trace.TraceWarning("Modrinth-Prüfung für {0} fehlgeschlagen: {1}",
+                        item.DisplayName, exception.Message);
+                    checks.Add((item, null, "Prüfung fehlgeschlagen"));
+                }
+            }
+
+            int updates = checks.Count(check => check.Result?.UpdateAvailable == true);
+            int incompatible = checks.Count(check =>
+                check.Result is { IsModrinth: true, CurrentCompatible: false });
+            int unrecognized = checks.Count(check => check.Result is { IsModrinth: false });
+            int failed = checks.Count(check => check.Error is not null);
+            int noStableRelease = checks.Count(check =>
+                check.Result is { IsModrinth: true, LatestCompatibleVersion: null });
+            int upToDate = checks.Count(check =>
+                check.Result is
+                {
+                    IsModrinth: true,
+                    CurrentCompatible: true,
+                    LatestCompatibleVersion: not null,
+                    UpdateAvailable: false
+                });
+            var details = checks
+                .Where(check => check.Error is not null || check.Result is { IsModrinth: false } ||
+                                check.Result is { IsModrinth: true } result &&
+                                (!result.CurrentCompatible || result.UpdateAvailable ||
+                                 result.LatestCompatibleVersion is null))
+                .Take(12)
+                .Select(check =>
+                {
+                    string status;
+                    if (check.Error is not null)
+                        status = check.Error;
+                    else if (check.Result is { IsModrinth: false })
+                        status = "nicht auf Modrinth erkannt";
+                    else if (check.Result is { IsModrinth: true } result && !result.CurrentCompatible)
+                        status = result.LatestCompatibleVersion is null
+                            ? $"INKOMPATIBEL ({result.CurrentVersion})"
+                            : $"INKOMPATIBEL ({result.CurrentVersion}); kompatible Version: {result.LatestCompatibleVersion}";
+                    else if (check.Result is { UpdateAvailable: true } update)
+                        status = $"Update: {update.CurrentVersion} → {update.LatestCompatibleVersion}";
+                    else if (check.Result is { IsModrinth: true, LatestCompatibleVersion: null } noStableRelease)
+                        status = $"kompatibel ({noStableRelease.CurrentVersion}), kein stabiler Vergleich";
+                    else
+                        status = $"aktuell ({check.Result?.CurrentVersion})";
+                    return $"• {check.Item.DisplayName}: {status}";
+                })
+                .ToArray();
+
+            string summary = $"Geprüft: {checks.Count} · aktuell: {upToDate} · Updates: {updates} · " +
+                             $"inkompatibel: {incompatible} · kein stabiler Release: {noStableRelease} · " +
+                             $"nicht auf Modrinth: {unrecognized} · Fehler: {failed}";
+            string report = details.Length == 0
+                ? "Keine bekannten Inkompatibilitäten oder Modrinth-Updates gefunden."
+                : string.Join(Environment.NewLine, details);
+            int remaining = checks.Count(check => check.Error is not null ||
+                check.Result is { IsModrinth: false } ||
+                check.Result is { IsModrinth: true } result &&
+                (!result.CurrentCompatible || result.UpdateAvailable ||
+                 result.LatestCompatibleVersion is null)) - details.Length;
+            if (remaining > 0) report += $"{Environment.NewLine}… und {remaining} weitere Einträge.";
+            report += $"{Environment.NewLine}{Environment.NewLine}" +
+                      "Nur auf Modrinth erkannte Mods können anhand der veröffentlichten Minecraft- und Loader-Versionen geprüft werden. " +
+                      "Abhängigkeiten und Konflikte zwischen Mods werden nicht bewertet.";
+
+            SetStatus($"Modprüfung abgeschlossen. Updates: {updates}, inkompatibel: {incompatible}.");
+            MessageBox.Show(this, $"{summary}{Environment.NewLine}{Environment.NewLine}{report}",
+                "Mod-Updates & Kompatibilität", MessageBoxButtons.OK,
+                incompatible > 0 || noStableRelease > 0 || failed > 0
+                    ? MessageBoxIcon.Warning
+                    : MessageBoxIcon.Information);
+        }
+        finally
+        {
+            if (!IsDisposed && !Disposing) SetBusy(false);
         }
     }
 
