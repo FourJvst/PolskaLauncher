@@ -2,50 +2,42 @@ package de.polskalauncher.mixin;
 
 import de.polskalauncher.ServerPresence;
 import de.polskalauncher.ChatService;
+import de.polskalauncher.ClientHud;
 import de.polskalauncher.FourModsScreen;
 import de.polskalauncher.FriendChatScreen;
+import de.polskalauncher.IngameActions;
 import de.polskalauncher.QuickMenuScreen;
-import com.mojang.blaze3d.platform.InputConstants;
+import de.polskalauncher.ZeroClientClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.resources.language.I18n;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.lwjgl.sdl.SDLScancode;
 
 @Mixin(value = Minecraft.class, remap = false)
 public abstract class MinecraftClientMixin {
-    @Unique
-    private boolean fourmods$wasOpenKeyDown;
-    @Unique
-    private boolean fourmods$wasChatKeyDown;
-    @Unique
-    private boolean fourmods$wasQuickMenuKeyDown;
-
     @Inject(method = "tick()V", at = @At("TAIL"), remap = false)
     private void polska$updateServerPresence(CallbackInfo callback) {
         Minecraft client = (Minecraft) (Object) this;
-        boolean openKeyDown = client.isWindowActive() &&
-                InputConstants.isKeyDown(SDLScancode.SDL_SCANCODE_F8);
-        if (openKeyDown && !fourmods$wasOpenKeyDown && client.player != null && client.gui.screen() == null)
-            client.gui.setScreen(new FourModsScreen());
-        fourmods$wasOpenKeyDown = openKeyDown;
-
-        boolean quickMenuKeyDown = client.isWindowActive() &&
-                InputConstants.isKeyDown(SDLScancode.SDL_SCANCODE_F6);
-        if (quickMenuKeyDown && !fourmods$wasQuickMenuKeyDown &&
-                client.player != null && client.gui.screen() == null)
-            client.gui.setScreen(new QuickMenuScreen());
-        fourmods$wasQuickMenuKeyDown = quickMenuKeyDown;
-
-        boolean chatKeyDown = client.isWindowActive() &&
-                InputConstants.isKeyDown(SDLScancode.SDL_SCANCODE_F7);
-        if (chatKeyDown && !fourmods$wasChatKeyDown && client.player != null && client.gui.screen() == null)
-            client.gui.setScreen(new FriendChatScreen());
-        fourmods$wasChatKeyDown = chatKeyDown;
+        ClientHud.tick(client);
+        boolean openQuickMenu = ZeroClientClient.QUICK_MENU.consumeClick();
+        boolean openChat = ZeroClientClient.FRIEND_CHAT.consumeClick();
+        boolean openSettings = ZeroClientClient.CLIENT_SETTINGS.consumeClick();
+        boolean openGallery = ZeroClientClient.SCREENSHOT_GALLERY.consumeClick();
+        boolean copyCoordinates = ZeroClientClient.COPY_COORDINATES.consumeClick();
+        boolean openResourcePacks = ZeroClientClient.RESOURCE_PACKS.consumeClick();
+        boolean openHudLayout = ZeroClientClient.HUD_LAYOUT.consumeClick();
+        if (client.player != null && client.gui.screen() == null) {
+            if (openQuickMenu) client.gui.setScreen(new QuickMenuScreen());
+            else if (openChat) client.gui.setScreen(new FriendChatScreen());
+            else if (openSettings) client.gui.setScreen(new FourModsScreen());
+            else if (openGallery) IngameActions.openScreenshotGallery(client, null);
+            else if (copyCoordinates) IngameActions.copyCoordinates(client);
+            else if (openResourcePacks) IngameActions.openResourcePacks(client, null);
+            else if (openHudLayout) IngameActions.openHudLayout(client, null);
+        }
 
         if (client.player != null)
             ChatService.get().tickPresence();

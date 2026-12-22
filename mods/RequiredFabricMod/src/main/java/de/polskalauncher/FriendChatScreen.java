@@ -1,8 +1,12 @@
 package de.polskalauncher;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -21,7 +25,9 @@ public final class FriendChatScreen extends Screen {
     private static final int WHITE = 0xFFF4F0FA;
     private List<ChatService.Friend> friends = List.of();
     private List<ChatService.Friend> requests = List.of();
+    private Map<String, Integer> unreadCounts = Map.of();
     private final List<ChatService.Message> messages = new ArrayList<>();
+    private final AtomicBoolean refreshPending = new AtomicBoolean();
     private String selectedFriend;
     private String selectedFriendName;
     private String friendName = "";
@@ -51,16 +57,28 @@ public final class FriendChatScreen extends Screen {
 
     @Override
     protected void init() {
+        ChatService.get().clearActiveConversation();
         refresh();
     }
 
+    @Override
+    public void removed() {
+        ChatService.get().clearActiveConversation();
+    }
+
     private void refresh() {
+        if (!refreshPending.compareAndSet(false, true)) return;
         CompletableFuture.runAsync(() -> {
             try {
                 ChatService.Snapshot snapshot = ChatService.get().snapshot(cursor);
                 Minecraft.getInstance().execute(() -> {
                     friends = snapshot.friends();
+                    friends = friends.stream()
+                            .sorted(Comparator.comparing(ChatService.Friend::favorite).reversed()
+                                    .thenComparing(ChatService.Friend::username, String.CASE_INSENSITIVE_ORDER))
+                            .toList();
                     requests = snapshot.requests();
+                    unreadCounts = snapshot.unreadCounts();
                     for (ChatService.Message message : snapshot.messages()) {
                         if (message.id() > cursor) cursor = message.id();
                         if (messages.stream().noneMatch(existing -> existing.id() == message.id()))
@@ -70,6 +88,8 @@ public final class FriendChatScreen extends Screen {
                 });
             } catch (Exception exception) {
                 Minecraft.getInstance().execute(() -> status = "Chat nicht erreichbar");
+            } finally {
+                refreshPending.set(false);
             }
         });
     }
@@ -90,12 +110,16 @@ public final class FriendChatScreen extends Screen {
         int listWidth = 230;
         graphics.fill(left + 20, top + 58, left + listWidth, top + panelHeight - 20, 0xFF211B2B);
         graphics.text(font, "FREUNDE", left + 34, top + 72, PURPLE);
+        graphics.text(font, "Gruppen", left + listWidth - 76, top + 72, PURPLE);
         for (int i = 0; i < friends.size(); i++) {
             ChatService.Friend friend = friends.get(i);
             int y = top + 98 + i * 34;
             if (friend.uuid().equals(selectedFriend)) graphics.fill(left + 28, y - 4, left + listWidth - 8, y + 26, 0xFF3A2850);
             String presence = friend.online() ? "  online" : "";
             graphics.text(font, friend.username() + presence, left + 34, y, WHITE);
+            int unread = unreadCounts.getOrDefault(friend.uuid(), 0);
+            if (unread > 0) graphics.text(font, Integer.toString(unread), left + listWidth - 66, y, 0xFFFF9DA7);
+            graphics.text(font, friend.favorite() ? "★" : "☆", left + listWidth - 40, y, PURPLE);
         }
         graphics.text(font, "ANFRAGEN", left + 34, top + 310, PURPLE);
         for (int i = 0; i < requests.size(); i++) {
@@ -121,11 +145,17 @@ public final class FriendChatScreen extends Screen {
             graphics.text(font, "▶ Beitreten", joinX + 12, joinY + 9, WHITE);
         }
         int messageY = top + 122;
-        for (ChatService.Message message : messages) {
-            if (selectedFriend == null || (!message.sender().equals(selectedFriend) &&
-                    !message.recipient().equals(selectedFriend))) continue;
+        List<ChatService.Message> conversationMessages = messages.stream()
+                .filter(message -> selectedFriend != null && (message.sender().equals(selectedFriend) ||
+                        message.recipient().equals(selectedFriend)))
+                .toList();
+        int maxVisibleMessages = Math.max(1, (panelHeight - 220) / 22);
+        int firstVisibleMessage = Math.max(0, conversationMessages.size() - maxVisibleMessages);
+        for (int i = firstVisibleMessage; i < conversationMessages.size(); i++) {
+            ChatService.Message message = conversationMessages.get(i);
             boolean incoming = message.sender().equals(selectedFriend);
-            graphics.text(font, (incoming ? "Freund: " : "Du: ") + message.text(), chatX + 14, messageY, WHITE);
+            String line = (incoming ? "Freund: " : "Du: ") + message.text();
+            graphics.text(font, font.plainSubstrByWidth(line, chatWidth - 28), chatX + 14, messageY, WHITE);
             messageY += 22;
         }
 
@@ -149,21 +179,40 @@ public final class FriendChatScreen extends Screen {
         int mouseY = (int) event.y();
         for (int i = 0; i < friends.size(); i++) {
             int y = top + 98 + i * 34;
-            if (inside(mouseX, mouseY, left + 28, y - 4, listWidth - 36, 30)) {
-                selectedFriend = friends.get(i).uuid();
-                selectedFriendName = friends.get(i).username();
+            ChatService.Friend friend = friends.get(i);
+            if (inside(mouseX, mouseY, left + listWidth - 48, y - 4, 24, 30)) {
+                toggleFavorite(friend);
                 return true;
             }
-            for (int j = 0; j < requests.size(); j++) {
-                int requestY = top + 335 + j * 30;
-                if (inside(mouseX, mouseY, left + listWidth - 66, requestY - 4, 24, 24)) {
-                    respond(requests.get(j), true);
-                    return true;
-                }
-                if (inside(mouseX, mouseY, left + listWidth - 38, requestY - 4, 24, 24)) {
-                    respond(requests.get(j), false);
-                    return true;
-                }
+            if (inside(mouseX, mouseY, left + 28, y - 4, listWidth - 84, 30)) {
+                selectedFriend = friend.uuid();
+                selectedFriendName = friend.username();
+                unreadCounts = new HashMap<>(unreadCounts);
+                unreadCounts.put(friend.uuid(), 0);
+                ChatService.get().setActiveConversation(friend.uuid());
+                CompletableFuture.runAsync(() -> {
+                    try {
+                        ChatService.get().markRead(friend.uuid());
+                    } catch (Exception exception) {
+                        Minecraft.getInstance().execute(() -> status = "Ungelesene Nachrichten nicht synchronisiert");
+                    }
+                });
+                return true;
+            }
+        }
+        if (inside(mouseX, mouseY, left + listWidth - 84, top + 62, 76, 24)) {
+            minecraft.gui.setScreen(new GroupChatScreen());
+            return true;
+        }
+        for (int j = 0; j < requests.size(); j++) {
+            int requestY = top + 335 + j * 30;
+            if (inside(mouseX, mouseY, left + listWidth - 66, requestY - 4, 24, 24)) {
+                respond(requests.get(j), true);
+                return true;
+            }
+            if (inside(mouseX, mouseY, left + listWidth - 38, requestY - 4, 24, 24)) {
+                respond(requests.get(j), false);
+                return true;
             }
         }
         if (canJoinSelectedFriend() &&
@@ -237,12 +286,27 @@ public final class FriendChatScreen extends Screen {
         });
     }
 
+    private void toggleFavorite(ChatService.Friend friend) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                ChatService.get().setFavorite(friend.uuid(), !friend.favorite());
+                Minecraft.getInstance().execute(() -> {
+                    status = friend.favorite() ? "Favorit entfernt" : "Favorit gespeichert";
+                    refresh();
+                });
+            } catch (Exception exception) {
+                Minecraft.getInstance().execute(() -> status = "Favorit konnte nicht gespeichert werden");
+            }
+        });
+    }
+
     private void sendChat() {
         if (selectedFriend == null || chatInput.trim().isEmpty()) return;
+        String recipient = selectedFriend;
         String value = chatInput.trim();
         CompletableFuture.runAsync(() -> {
             try {
-                ChatService.get().send(selectedFriend, value);
+                ChatService.get().send(recipient, value);
                 Minecraft.getInstance().execute(() -> {
                     chatInput = "";
                     refresh();

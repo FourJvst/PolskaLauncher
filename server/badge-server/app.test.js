@@ -18,7 +18,10 @@ class FakeDb {
   async challenge(ticket, username, server_id) { this.challenges.set(ticket, { username, server_id }); }
   async consumeChallenge(ticket) { const result = this.challenges.get(ticket); this.challenges.delete(ticket); return result; }
   async createSession(id, token, username) {
-    if (!this.accounts.has(id)) this.accounts.set(id, { uuid: id, username, unc: false, admin: false });
+    if (!this.accounts.has(id)) this.accounts.set(id, {
+      uuid: id, username, unc: false, admin: false, friendsAdded: 0, messagesSent: 0,
+      groupsCreated: 0, partiesCreated: 0, playtimeSeconds: 0
+    });
     else this.accounts.get(id).username = username;
     this.sessions.set(id + token, { joinAddress: null });
   }
@@ -70,7 +73,10 @@ class FakeDb {
           const online = activeSessions.length > 0;
           const account = this.accounts.get(friend);
           const joinAddress = activeSessions.find(([, session]) => session.joinAddress)?.[1].joinAddress ?? null;
-          friends.push({ ...account, join_address: joinAddress, online });
+          friends.push({
+            ...account, join_address: joinAddress, online,
+            favorite: this.favorites?.get(id + ':' + friend) || false
+          });
         }
       }
       const requests = [...(this.requests || [])].filter(([key]) => key.endsWith(id))
@@ -80,24 +86,134 @@ class FakeDb {
     async acceptFriend(id, requester) {
       if (!this.requests?.delete(requester + id)) return 'missing';
       this.friendships ||= new Set();
-      this.friendships.add([id, requester].sort().join(':'));
+      const pair = [id, requester].sort().join(':');
+      if (!this.friendships.has(pair)) {
+        this.friendships.add(pair);
+        for (const accountId of [id, requester]) {
+          const account = this.accounts.get(accountId);
+          if (account) account.friendsAdded = (account.friendsAdded || 0) + 1;
+        }
+      }
       return 'accepted';
     }
     async rejectFriend(id, requester) {
       return this.requests?.delete(requester + id) ? 'rejected' : 'missing';
     }
     async removeFriend(id, friend) {
-      return this.friendships?.delete([id, friend].sort().join(':')) ? 'removed' : 'missing';
+      const removed = this.friendships?.delete([id, friend].sort().join(':'));
+      this.favorites?.delete(id + ':' + friend);
+      this.favorites?.delete(friend + ':' + id);
+      return removed ? 'removed' : 'missing';
+    }
+    async setFriendFavorite(id, friend, favorite) {
+      if (!this.friendships?.has([id, friend].sort().join(':'))) return 'not-friend';
+      this.favorites ||= new Map();
+      this.favorites.set(id + ':' + friend, favorite);
+      return 'updated';
     }
     async sendChat(id, recipient, text) {
       if (!this.friendships?.has([id, recipient].sort().join(':'))) return 'not-friend';
       this.messages ||= [];
       this.messages.push({ id: String(this.messages.length + 1), sender: id, recipient, text });
+      const account = this.accounts.get(id);
+      account.messagesSent = (account.messagesSent || 0) + 1;
       return String(this.messages.length);
     }
     async pollChat(id, since) {
       return (this.messages || []).filter(m =>
         Number(m.id) > since && (m.sender === id || m.recipient === id));
+    }
+    async unreadChat(id) {
+      const counts = new Map();
+      for (const message of this.messages || []) {
+        const cursor = this.readCursors?.get(id + ':' + message.sender) || 0;
+        if (message.recipient === id && Number(message.id) > cursor)
+          counts.set(message.sender, (counts.get(message.sender) || 0) + 1);
+      }
+      return [...counts].map(([friend_uuid, unread]) => ({ friend_uuid, unread }));
+    }
+    async markChatRead(id, friend) {
+      if (!this.friendships?.has([id, friend].sort().join(':'))) return 'not-friend';
+      this.readCursors ||= new Map();
+      const last = Math.max(0, ...(this.messages || [])
+        .filter(message => message.recipient === id && message.sender === friend)
+        .map(message => Number(message.id)));
+      this.readCursors.set(id + ':' + friend, last);
+      return 'read';
+    }
+    async createGroup(id, groupId, name, friendUuids) {
+      if (friendUuids.some(friend => !this.friendships?.has([id, friend].sort().join(':'))))
+        return 'not-friend';
+      this.chatGroups ||= new Map();
+      this.chatGroups.set(groupId, { id: groupId, name, owner_uuid: id, members: new Set([id, ...friendUuids]) });
+      const account = this.accounts.get(id);
+      account.groupsCreated = (account.groupsCreated || 0) + 1;
+      return 'created';
+    }
+    async groups(id) {
+      return [...(this.chatGroups || new Map()).values()].filter(group => group.members.has(id)).map(group => ({
+        id: group.id, name: group.name, owner_uuid: group.owner_uuid,
+        members: [...group.members],
+        unread_count: (this.groupMessages || []).filter(message =>
+          message.group_id === group.id && message.sender !== id &&
+          Number(message.id) > (this.groupReadCursors?.get(group.id + ':' + id) || 0)).length
+      }));
+    }
+    async sendGroupChat(id, groupId, text) {
+      const group = this.chatGroups?.get(groupId);
+      if (!group?.members.has(id)) return 'not-member';
+      this.groupMessages ||= [];
+      const idValue = String(this.groupMessages.length + 1);
+      this.groupMessages.push({ id: idValue, group_id: groupId, sender: id, text });
+      const account = this.accounts.get(id);
+      account.messagesSent = (account.messagesSent || 0) + 1;
+      return idValue;
+    }
+    async pollGroupChat(id, since) {
+      return (this.groupMessages || []).filter(message =>
+        Number(message.id) > since && this.chatGroups?.get(message.group_id)?.members.has(id));
+    }
+    async markGroupRead(id, groupId) {
+      const group = this.chatGroups?.get(groupId);
+      if (!group?.members.has(id)) return 'not-member';
+      this.groupReadCursors ||= new Map();
+      const last = Math.max(0, ...(this.groupMessages || [])
+        .filter(message => message.group_id === groupId).map(message => Number(message.id)));
+      this.groupReadCursors.set(groupId + ':' + id, last);
+      return 'read';
+    }
+    async createParty(id, groupId) {
+      const group = this.chatGroups?.get(groupId);
+      if (!group?.members.has(id)) return 'not-member';
+      const session = [...this.sessions.entries()].find(([key, value]) =>
+        key.startsWith(id) && value.joinAddress);
+      if (!session) return 'no-server';
+      this.parties ||= new Map();
+      this.parties.set(groupId, { owner: id, joinAddress: session[1].joinAddress });
+      const account = this.accounts.get(id);
+      account.partiesCreated = (account.partiesCreated || 0) + 1;
+      return 'created';
+    }
+    async joinParty(id, groupId) {
+      const group = this.chatGroups?.get(groupId);
+      const party = this.parties?.get(groupId);
+      if (!group?.members.has(id) || !party) return null;
+      if (party.owner !== id && !this.friendships?.has([party.owner, id].sort().join(':'))) return null;
+      const ownerOnline = [...this.sessions.entries()].some(([key, session]) =>
+        key.startsWith(party.owner) && session.joinAddress === party.joinAddress);
+      return ownerOnline
+        ? { join_address: party.joinAddress, username: this.accounts.get(party.owner).username }
+        : null;
+    }
+    async achievements(id) {
+      const account = this.accounts.get(id);
+      return {
+        playtimeSeconds: account.playtimeSeconds || 0,
+        friendsAdded: account.friendsAdded || 0,
+        messagesSent: account.messagesSent || 0,
+        groupsCreated: account.groupsCreated || 0,
+        partiesCreated: account.partiesCreated || 0
+      };
     }
   }
 
@@ -194,6 +310,66 @@ test('friends and private chat are authenticated and friendship-gated', async t 
   assert.equal(offlineFriends.body.friends[0].join_address, null);
   assert.equal((await post('/friends/remove', { ...auth, friend: other })).status, 200);
   assert.equal((await post('/chat/send', { ...auth, recipient: other, text: 'Nicht mehr' })).status, 403);
+});
+
+test('friend favorites and unread message cursors are authenticated', async t => {
+  const { db, post, login } = await setup(t);
+  const { verify } = await login();
+  const auth = { uuid, token: verify.body.token };
+  db.accounts.set(other, { uuid: other, username: 'Other_User', unc: false, admin: false });
+  const otherToken = '0'.repeat(64);
+  await db.createSession(other, hash(otherToken), 'Other_User');
+  await post('/friends/request', { ...auth, username: 'Other_User' });
+  await post('/friends/accept', { uuid: other, token: otherToken, requester: uuid });
+
+  assert.equal((await post('/friends/favorite', { ...auth, friend: other, favorite: true })).status, 200);
+  assert.equal((await post('/friends/list', auth)).body.friends[0].favorite, true);
+  assert.equal((await post('/friends/favorite', { ...auth, friend: other, favorite: 'yes' })).status, 400);
+  assert.equal((await post('/chat/send', { uuid: other, token: otherToken, recipient: uuid, text: 'Hey' })).status, 200);
+  assert.deepEqual((await post('/chat/unread', auth)).body.unread,
+    [{ friend_uuid: other, unread: 1 }]);
+  assert.equal((await post('/chat/read', { ...auth, friend: other })).status, 200);
+  assert.deepEqual((await post('/chat/unread', auth)).body.unread, []);
+});
+
+test('group chats and parties require group membership and an active shared server', async t => {
+  const { db, post, login } = await setup(t);
+  const { verify } = await login();
+  const auth = { uuid, token: verify.body.token };
+  const third = '11111111111111111111111111111111';
+  const outsider = '22222222222222222222222222222222';
+  for (const [id, username, token] of [
+    [other, 'Other_User', '0'.repeat(64)],
+    [third, 'Third_User', '1'.repeat(64)],
+    [outsider, 'Outside_User', '2'.repeat(64)]
+  ]) {
+    db.accounts.set(id, { uuid: id, username, unc: false, admin: false });
+    await db.createSession(id, hash(token), username);
+  }
+  db.friendships = new Set([[uuid, other].sort().join(':'), [uuid, third].sort().join(':')]);
+  const groupResponse = await post('/groups/create', { ...auth, name: 'Team', members: [other, third] });
+  assert.equal(groupResponse.status, 200);
+  const group = groupResponse.body.id;
+  assert.equal((await post('/groups/create', { ...auth, name: 'Bad', members: [outsider] })).status, 403);
+  assert.equal((await post('/groups/chat/send', {
+    uuid: outsider, token: '2'.repeat(64), group, text: 'intrude'
+  })).status, 403);
+
+  const otherAuth = { uuid: other, token: '0'.repeat(64) };
+  assert.equal((await post('/groups/chat/send', { ...otherAuth, group, text: 'Hallo Team' })).status, 200);
+  assert.equal((await post('/groups/list', auth)).body.groups[0].unread_count, 1);
+  assert.equal((await post('/groups/chat/read', { ...auth, group })).status, 200);
+  assert.equal((await post('/groups/list', auth)).body.groups[0].unread_count, 0);
+
+  await db.heartbeat(uuid, hash(auth.token), 'Gemeinsamer Server', 'play.example.net:25565');
+  assert.equal((await post('/party/create', { ...auth, group })).status, 200);
+  assert.deepEqual((await post('/party/join', { ...otherAuth, group })).body,
+    { joinAddress: 'play.example.net:25565', owner: 'Test_User' });
+  assert.equal((await post('/party/join', {
+    uuid: outsider, token: '2'.repeat(64), group
+  })).status, 404);
+  assert.equal((await post('/achievements', auth)).body.metrics.groupsCreated, 1);
+  assert.equal((await post('/achievements', auth)).body.metrics.partiesCreated, 1);
 });
 
 test('migration is disabled by default, authenticated, bounded, and additive', async t => {

@@ -15,6 +15,8 @@ public final class ClientModScreen extends Screen {
     private final boolean originalSmoothChat = settings.smoothChat;
     private final boolean originalHurtCam = settings.hurtCam;
     private final boolean originalFps = settings.fps;
+    private final boolean originalShowPlaytime = settings.showPlaytime;
+    private final boolean originalChatNotificationSound = settings.chatNotificationSound;
     private final boolean originalBlockOverlay = settings.blockOverlay;
     private final boolean originalPersonalNametag = settings.personalNametag;
     private final String originalNametag = settings.nametag;
@@ -35,7 +37,11 @@ public final class ClientModScreen extends Screen {
         toggle(right, top + 24, "Bunter Blockrand", () -> settings.blockOverlay, value -> settings.blockOverlay = value);
         toggle(left, top + 48, "Persönlicher Nametag", () -> settings.personalNametag, value -> settings.personalNametag = value);
         toggle(left, top + 72, "Smooth Chat", () -> settings.smoothChat, value -> settings.smoothChat = value);
-        EditBox name = new EditBox(font, left, top + 120, 310, 20, Component.literal("Persönlicher Nametag"));
+        toggle(right, top + 72, "Spielzeit anzeigen", () -> settings.showPlaytime,
+                value -> settings.showPlaytime = value);
+        toggle(left, top + 96, "Nachrichtenton", () -> settings.chatNotificationSound,
+                value -> settings.chatNotificationSound = value);
+        EditBox name = new EditBox(font, left, top + 144, 310, 20, Component.literal("Persönlicher Nametag"));
         name.setMaxLength(48);
         name.setHint(Component.literal("Eigener Nametag (nur lokal sichtbar)"));
         name.setValue(settings.nametag);
@@ -46,9 +52,9 @@ public final class ClientModScreen extends Screen {
         }).bounds(right, top + 48, 150, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Speichern"), button -> {
             if (settings.save()) minecraft.gui.setScreen(parent);
-        }).bounds(left, top + 148, 150, 20).build());
+        }).bounds(left, top + 172, 150, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Abbrechen"), button -> onClose())
-                .bounds(right, top + 148, 150, 20).build());
+                .bounds(right, top + 172, 150, 20).build());
     }
 
     private void toggle(int x, int y, String label, BooleanSupplier get, Consumer<Boolean> set) {
@@ -67,9 +73,9 @@ public final class ClientModScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.centeredText(font, title, width / 2, 12, 0xFFFFFFFF);
         int top = Math.max(32, height / 2 - 107);
-        graphics.text(font, "Nametag / Emojis (nur lokal):", width / 2 - 155, top + 106, 0xFFFFFFFF);
+        graphics.text(font, "Nametag / Emojis (nur lokal):", width / 2 - 155, top + 130, 0xFFFFFFFF);
         if (settings.error != null)
-            graphics.centeredText(font, settings.error, width / 2, top + 174, 0xFFFF5555);
+            graphics.centeredText(font, settings.error, width / 2, top + 198, 0xFFFF5555);
     }
 
     @Override
@@ -78,6 +84,8 @@ public final class ClientModScreen extends Screen {
         settings.smoothChat = originalSmoothChat;
         settings.hurtCam = originalHurtCam;
         settings.fps = originalFps;
+        settings.showPlaytime = originalShowPlaytime;
+        settings.chatNotificationSound = originalChatNotificationSound;
         settings.blockOverlay = originalBlockOverlay;
         settings.personalNametag = originalPersonalNametag;
         settings.nametag = originalNametag;

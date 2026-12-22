@@ -19,6 +19,8 @@ public final class ClientSettings {
     public boolean smoothChat = true;
     public boolean hurtCam = false;
     public boolean fps = true;
+    public boolean showPlaytime = true;
+    public boolean chatNotificationSound = true;
     public boolean blockOverlay = false;
     public boolean personalNametag = false;
     public String nametag = "";
@@ -47,12 +49,16 @@ public final class ClientSettings {
             boolean loadedSmoothChat = booleanValue(properties, "smoothChat", true);
             boolean loadedHurtCam = booleanValue(properties, "hurtCam", false);
             boolean loadedFps = booleanValue(properties, "fps", true);
+            boolean loadedShowPlaytime = booleanValue(properties, "showPlaytime", true);
+            boolean loadedChatNotificationSound = booleanValue(properties, "chatNotificationSound", true);
             boolean loadedBlockOverlay = booleanValue(properties, "blockOverlay", false);
             boolean loadedNametag = booleanValue(properties, "personalNametag", false);
             zoom = loadedZoom;
             smoothChat = loadedSmoothChat;
             hurtCam = loadedHurtCam;
             fps = loadedFps;
+            showPlaytime = loadedShowPlaytime;
+            chatNotificationSound = loadedChatNotificationSound;
             blockOverlay = loadedBlockOverlay;
             personalNametag = loadedNametag;
             nametag = properties.getProperty("nametag", "");
@@ -78,6 +84,8 @@ public final class ClientSettings {
         properties.setProperty("smoothChat", Boolean.toString(smoothChat));
         properties.setProperty("hurtCam", Boolean.toString(hurtCam));
         properties.setProperty("fps", Boolean.toString(fps));
+        properties.setProperty("showPlaytime", Boolean.toString(showPlaytime));
+        properties.setProperty("chatNotificationSound", Boolean.toString(chatNotificationSound));
         properties.setProperty("blockOverlay", Boolean.toString(blockOverlay));
         properties.setProperty("personalNametag", Boolean.toString(personalNametag));
         properties.setProperty("nametag", nametag);

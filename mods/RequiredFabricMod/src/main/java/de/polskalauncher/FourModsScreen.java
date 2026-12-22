@@ -507,7 +507,8 @@ public final class FourModsScreen extends Screen {
 
     private void setEnabled(FourModsConfig.Module module, boolean enabled) {
         config.setEnabled(module, enabled);
-        boolean legacySaved = (!module.id().equals("zoom") && !module.id().equals("fps-display")) ||
+        boolean legacySaved = (!module.id().equals("zoom") && !module.id().equals("fps-display") &&
+                !module.id().equals("playtime-display")) ||
                 ClientSettings.get().save();
         if (saveConfig() && legacySaved)
             showMessage(module.name() + (enabled ? " aktiviert." : " deaktiviert."));

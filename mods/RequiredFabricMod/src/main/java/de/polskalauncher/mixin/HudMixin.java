@@ -1,11 +1,14 @@
 package de.polskalauncher.mixin;
 
 import de.polskalauncher.ChatService;
+import de.polskalauncher.ClientHud;
 import de.polskalauncher.ClientSettings;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,33 +18,48 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = Hud.class, remap = false)
 public abstract class HudMixin {
     @Unique
-    private ChatService.PresenceNotification polska$presenceNotification;
+    private String polska$notification;
     @Unique
-    private long polska$presenceNotificationExpiresAt;
+    private long polska$notificationExpiresAt;
+    @Unique
+    private int polska$notificationColor;
+    @Unique
+    private boolean polska$playNotificationSound;
 
     @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
             at = @At("RETURN"), remap = false)
     private void polska$fps(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo callback) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.gui.hud.isHidden()) return;
-        if (ClientSettings.get().fps)
-            graphics.text(client.font, client.getFps() + " FPS", 5, 5, 0xFFFFFFFF);
+        ClientHud.render(graphics, client);
 
         long now = System.currentTimeMillis();
-        if (polska$presenceNotification == null || now >= polska$presenceNotificationExpiresAt) {
-            polska$presenceNotification = ChatService.get().pollPresenceNotification();
-            if (polska$presenceNotification != null) polska$presenceNotificationExpiresAt = now + 4_000L;
+        if (polska$notification == null || now >= polska$notificationExpiresAt) {
+            ChatService.PresenceNotification presence = ChatService.get().pollPresenceNotification();
+            if (presence != null) {
+                polska$notification = "Spieler " + presence.username() + " ist nun " +
+                        (presence.online() ? "online" : "offline");
+                polska$notificationColor = presence.online() ? 0xFF55D98C : 0xFFFF667D;
+                polska$playNotificationSound = false;
+            } else {
+                ChatService.ClientNotification social = ChatService.get().pollSocialNotification();
+                polska$notification = social == null ? null : social.text();
+                polska$notificationColor = 0xFFB36CFF;
+                polska$playNotificationSound = social != null && social.playSound();
+            }
+            if (polska$notification != null) polska$notificationExpiresAt = now + 4_000L;
         }
-        if (polska$presenceNotification == null) return;
+        if (polska$notification == null) return;
+        if (polska$playNotificationSound && ClientSettings.get().chatNotificationSound) {
+            client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6F));
+            polska$playNotificationSound = false;
+        }
 
-        String message = "Spieler " + polska$presenceNotification.username() + " ist nun " +
-                (polska$presenceNotification.online() ? "online" : "offline");
-        int boxWidth = client.font.width(message) + 24;
+        int boxWidth = client.font.width(polska$notification) + 24;
         int x = client.getWindow().getGuiScaledWidth() - boxWidth - 12;
         int y = 12;
-        int statusColor = polska$presenceNotification.online() ? 0xFF55D98C : 0xFFFF667D;
         graphics.fill(x, y, x + boxWidth, y + 32, 0xE915101D);
-        graphics.fill(x, y, x + 3, y + 32, statusColor);
-        graphics.text(client.font, message, x + 12, y + 12, 0xFFF4F0FA);
+        graphics.fill(x, y, x + 3, y + 32, polska$notificationColor);
+        graphics.text(client.font, polska$notification, x + 12, y + 12, 0xFFF4F0FA);
     }
 }

@@ -26,8 +26,8 @@ public final class QuickMenuScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.fill(0, 0, width, height, 0xCC07040C);
-        int panelWidth = Math.min(440, width - 32);
-        int panelHeight = 282;
+        int panelWidth = Math.min(480, width - 32);
+        int panelHeight = 472;
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xF015101D);
@@ -35,32 +35,67 @@ public final class QuickMenuScreen extends Screen {
         graphics.text(font, "ZERO CLIENT Schnellmenü", left + 22, top + 20, WHITE);
         graphics.text(font, "Schnellzugriff auf wichtige Funktionen", left + 22, top + 42, MUTED);
 
-        drawAction(graphics, left, top + 82, panelWidth, "Screenshot aufnehmen", mouseX, mouseY);
-        drawAction(graphics, left, top + 128, panelWidth, "ZERO CLIENT Chat (F7)", mouseX, mouseY);
-        drawAction(graphics, left, top + 174, panelWidth, "ZeroClient Einstellungen (F8)", mouseX, mouseY);
-        graphics.text(font, "F6 · Menü     ESC · Schließen", left + 22, top + panelHeight - 24, MUTED);
+        drawAction(graphics, left, top + 70, panelWidth, action("Screenshot aufnehmen", minecraft.options.keyScreenshot),
+                mouseX, mouseY);
+        drawAction(graphics, left, top + 112, panelWidth, action("Screenshot-Galerie", ZeroClientClient.SCREENSHOT_GALLERY),
+                mouseX, mouseY);
+        drawAction(graphics, left, top + 154, panelWidth, action("Koordinaten kopieren", ZeroClientClient.COPY_COORDINATES),
+                mouseX, mouseY);
+        drawAction(graphics, left, top + 196, panelWidth, action("Resource Packs", ZeroClientClient.RESOURCE_PACKS),
+                mouseX, mouseY);
+        drawAction(graphics, left, top + 238, panelWidth, action("ZERO CLIENT Chat", ZeroClientClient.FRIEND_CHAT),
+                mouseX, mouseY);
+        drawAction(graphics, left, top + 280, panelWidth,
+                action("ZeroClient Einstellungen", ZeroClientClient.CLIENT_SETTINGS), mouseX, mouseY);
+        drawAction(graphics, left, top + 322, panelWidth, action("HUD anordnen", ZeroClientClient.HUD_LAYOUT),
+                mouseX, mouseY);
+        drawAction(graphics, left, top + 364, panelWidth, "Achievements", mouseX, mouseY);
+        graphics.text(font, ZeroClientClient.QUICK_MENU.getTranslatedKeyMessage().getString() +
+                " · Menü     ESC · Schließen", left + 22, top + panelHeight - 24, MUTED);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
-        int panelWidth = Math.min(440, width - 32);
-        int panelHeight = 282;
+        int panelWidth = Math.min(480, width - 32);
+        int panelHeight = 472;
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         int mouseX = (int) event.x();
         int mouseY = (int) event.y();
-        if (inside(mouseX, mouseY, left + 16, top + 82, panelWidth - 32, 34)) {
+        int actionX = left + 16;
+        int actionWidth = panelWidth - 32;
+        if (inside(mouseX, mouseY, actionX, top + 70, actionWidth, 34)) {
             KeyMapping.click(InputConstants.getKey(minecraft.options.keyScreenshot.saveString()));
             minecraft.gui.setScreen(null);
             return true;
         }
-        if (inside(mouseX, mouseY, left + 16, top + 128, panelWidth - 32, 34)) {
+        if (inside(mouseX, mouseY, actionX, top + 112, actionWidth, 34)) {
+            IngameActions.openScreenshotGallery(minecraft, this);
+            return true;
+        }
+        if (inside(mouseX, mouseY, actionX, top + 154, actionWidth, 34)) {
+            IngameActions.copyCoordinates(minecraft);
+            return true;
+        }
+        if (inside(mouseX, mouseY, actionX, top + 196, actionWidth, 34)) {
+            IngameActions.openResourcePacks(minecraft, this);
+            return true;
+        }
+        if (inside(mouseX, mouseY, actionX, top + 238, actionWidth, 34)) {
             minecraft.gui.setScreen(new FriendChatScreen());
             return true;
         }
-        if (inside(mouseX, mouseY, left + 16, top + 174, panelWidth - 32, 34)) {
+        if (inside(mouseX, mouseY, actionX, top + 280, actionWidth, 34)) {
             minecraft.gui.setScreen(new FourModsScreen());
+            return true;
+        }
+        if (inside(mouseX, mouseY, actionX, top + 322, actionWidth, 34)) {
+            IngameActions.openHudLayout(minecraft, this);
+            return true;
+        }
+        if (inside(mouseX, mouseY, actionX, top + 364, actionWidth, 34)) {
+            minecraft.gui.setScreen(new AchievementsScreen());
             return true;
         }
         return false;
@@ -82,6 +117,10 @@ public final class QuickMenuScreen extends Screen {
                 hovered ? 0xFF39284B : 0xFF272033);
         graphics.fill(left + 16, top, left + 19, top + 34, PURPLE);
         graphics.text(font, text, left + 30, top + 12, WHITE);
+    }
+
+    private static String action(String label, KeyMapping mapping) {
+        return label + "  [" + mapping.getTranslatedKeyMessage().getString() + "]";
     }
 
     private static boolean inside(int mouseX, int mouseY, int x, int y, int buttonWidth, int buttonHeight) {

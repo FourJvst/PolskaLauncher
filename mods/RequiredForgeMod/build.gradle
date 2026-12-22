@@ -8,7 +8,10 @@ version = '0.9.0'
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 sourceSets.main {
-    java.srcDirs = ['src/main/java', '../RequiredFabricMod/src/main/java']
+    java {
+        srcDirs = ['src/main/java', '../RequiredFabricMod/src/main/java']
+        exclude 'de/polskalauncher/FabricClientInitializer.java'
+    }
     resources {
         srcDirs = ['src/main/resources', '../RequiredFabricMod/src/main/resources']
         exclude 'fabric.mod.json'

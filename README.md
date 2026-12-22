@@ -18,8 +18,11 @@ Automatische Releases werden bei relevanten Pushes auf `main` erzeugt.
 - Drei Launcher-Farbschemata, eigenes Hintergrundbild und wählbare Startanimation.
 - Automatische Windows-Startup-Option sowie Vollbild-/Normalmodus.
 - Ingame-Freundeschat mit Online-Status und Server-Beitritt für bestätigte Freunde.
+- Favoriten, ungelesene Nachrichten, Benachrichtigungs-Pop-ups, Gruppenchat und Gruppen-Partys im Spiel.
+- Minecraft-Konto-Achievements für Spielzeit, Freunde, Nachrichten, Gruppen und Partys.
 - Lokale Crash-Hilfe, die den letzten Crash-Report oder das Spiel-Log nach Mod-Hinweisen durchsucht.
-- Ingame-Schnellmenü für Screenshots, ZERO CLIENT Chat und ZeroClient-Einstellungen.
+- Fabric-Ingame-Funktionen mit Screenshot-Galerie, Koordinaten-Kopieren,
+  HUD-Anordnung, Spielzeit-Anzeige und Resource-Pack-Schnellzugriff.
 - Mod-, Profil-, Skin- und Modrinth-Verwaltung mit bestehenden Launcher-Funktionen.
 - Clientseitige Cosmetics, Emotes und Cape-Unterstützung für Minecraft 26.3.
 - Screenshot-Funktion mit Kopieren-in-Zwischenablage-Ablauf.
@@ -80,9 +83,10 @@ Startknopf und Skinmodell bleiben dabei in einer gut bedienbaren Größe.
   Sicherungspunkte enthalten Mods, Konfigurationen, Ressourcen,
   Shader und Profilversion, aber keine Spielwelten. Im Profilbereich lässt
   sich ein Stand wiederherstellen; vorher wird der aktuelle Stand gesichert.
-- Spielzeit wird aktuell lokal pro Profil beim Beenden des Minecraft-Prozesses
-  gespeichert und in der Profilübersicht angezeigt. Die Kontosynchronisierung
-  wird in einer späteren Phase ergänzt.
+- Spielzeit wird lokal pro Profil beim Beenden des Minecraft-Prozesses
+  gespeichert und in der Profilübersicht angezeigt. Zusätzlich erfasst der
+  verifizierte ZERO CLIENT-Dienst Spielzeit und Social-Aktivität pro
+  Minecraft-Konto für die Ingame-Achievements.
 - Lokale `.jar`-Mods einem einzelnen Profil hinzufügen, daraus entfernen oder
   den Mods-Ordner öffnen. In der Mod-Liste können sie für den nächsten Start
   aktiviert und deaktiviert werden; deaktivierte Dateien erhalten die Endung
@@ -125,6 +129,19 @@ Startknopf und Skinmodell bleiben dabei in einer gut bedienbaren Größe.
   andere Spieler sehen ihn nicht. Der Adler 🦅 wird unterstützt, weitere Emojis
   hängen von den verfügbaren Minecraft-Schriftarten ab. Änderungen werden über
   „Speichern“ profilbezogen gesichert; „Abbrechen“ verwirft sie.
+- Der Ingame-Freundeschat zeigt bestätigte Freunde, ausstehende Anfragen,
+  Online-Status, Favoriten und ungelesene Direktnachrichten. Neue Anfragen und
+  Nachrichten erscheinen als Pop-up; der Nachrichtenton lässt sich in den
+  ZeroClient-Einstellungen ausschalten. Gruppenchat und Party-Beitritt sind
+  auf bestätigte Freunde und Gruppenmitglieder beschränkt. Eine Party kann
+  erstellt werden, während der Host auf einem Multiplayer-Server ist; der
+  Beitrittslink läuft nach kurzer Zeit ab. Social-Nachrichten werden nach
+  30 Tagen entfernt.
+- „Achievements“ im Ingame-Schnellmenü zeigt kontogebundene Meilensteine für
+  Spielzeit, Freunde, gesendete Nachrichten, erstellte Gruppen und Partys.
+  Fortschritt wird serverseitig anhand der über Mojang verifizierten
+  Minecraft-Identität erfasst und kann nach einer Anmeldung erneut abgerufen
+  werden.
 - Unter „Mods & Add-ons → Modrinth durchsuchen“ Mods nach Name suchen und
   installieren. Die Suche filtert nach Minecraft-Version und Loader des
   aktiven Profils und zeigt Bilder, Beschreibungen, Autoren und Downloadzahlen.
@@ -379,12 +396,18 @@ Im Spiel öffnet `F8` das native ZeroClient-Menü; alternativ gibt es im
 Pause-Menü den Button „ZeroClient“. Kategorien, Suche, Favoriten, Modul-Schalter,
 Slider, Dropdown-Auswahl und reduzierte Animationen werden pro Minecraft-Instanz
 in `config\fourmods.properties` gespeichert. `ESC` schließt das Menü, und die
-Schaltfläche oben rechts kann es einklappen oder schließen. Zoom und FPS Display
-steuern vorhandene Launcher-Funktionen; weitere Module sind gekennzeichnete
-Beispiele und ändern derzeit keine Spielmechanik.
+Schaltfläche oben rechts kann es einklappen oder schließen. Zoom, FPS und die
+Spielzeit-Anzeige steuern vorhandene Client-Funktionen; das Koordinaten-HUD kann
+als Modul aktiviert werden. Weitere Module sind gekennzeichnete Beispiele und
+ändern derzeit keine Spielmechanik.
 
-Mit Fabric öffnet `F6` das ZERO CLIENT Schnellmenü. Es bietet einen Screenshot,
-den Chat und das ZeroClient-Menü; im Pause-Menü gibt es ebenfalls einen Schnellmenü-Button.
+Mit Fabric öffnet `F6` standardmäßig das ZERO CLIENT Schnellmenü. Es bietet
+Screenshot-Aufnahme und -Galerie, Koordinaten-Kopieren, Resource-Pack-Auswahl,
+Chat, Einstellungen und HUD-Anordnung. Unter „Optionen → Steuerung → ZERO CLIENT“
+lassen sich F6/F7/F8 sowie die zunächst unbelegten Galerie-, Koordinaten-,
+Resource-Pack- und HUD-Tasten anpassen. Im Pause-Menü gibt es ebenfalls einen
+Schnellmenü-Button. HUD-Positionen werden pro Minecraft-Instanz gespeichert;
+die Galerie zeigt die neuesten PNG-Screenshots des aktiven Profils.
 
 Unter „Cosmetics“ lassen sich clientseitige Tanz-Emotes (`Dance`, `Wave`) und
 ein violettes ZERO CLIENT-Cape auswählen. Die Auswahl wird pro Instanz
