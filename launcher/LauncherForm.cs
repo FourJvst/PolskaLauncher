@@ -17,54 +17,54 @@ internal sealed class LauncherForm : Form
     private static LauncherTheme _currentTheme = LauncherTheme.Violet;
     private static Color CanvasColor => _currentTheme switch
     {
-        LauncherTheme.Ocean => Color.FromArgb(4, 7, 12),
-        LauncherTheme.Forest => Color.FromArgb(4, 9, 7),
-        _ => Color.FromArgb(9, 10, 15)
+        LauncherTheme.Ocean => Color.FromArgb(21, 26, 33),
+        LauncherTheme.Forest => Color.FromArgb(21, 26, 33),
+        _ => Color.FromArgb(21, 26, 33)
     };
     private static Color SidebarColor => _currentTheme switch
     {
-        LauncherTheme.Ocean => Color.FromArgb(7, 12, 20),
-        LauncherTheme.Forest => Color.FromArgb(8, 17, 13),
-        _ => Color.FromArgb(16, 17, 23)
+        LauncherTheme.Ocean => Color.FromArgb(30, 37, 48),
+        LauncherTheme.Forest => Color.FromArgb(30, 37, 48),
+        _ => Color.FromArgb(30, 37, 48)
     };
     private static Color CardColor => _currentTheme switch
     {
-        LauncherTheme.Ocean => Color.FromArgb(12, 19, 29),
-        LauncherTheme.Forest => Color.FromArgb(14, 26, 20),
-        _ => Color.FromArgb(23, 24, 36)
+        LauncherTheme.Ocean => Color.FromArgb(30, 37, 48),
+        LauncherTheme.Forest => Color.FromArgb(30, 37, 48),
+        _ => Color.FromArgb(30, 37, 48)
     };
     private static Color SecondaryColor => _currentTheme switch
     {
-        LauncherTheme.Ocean => Color.FromArgb(16, 25, 38),
-        LauncherTheme.Forest => Color.FromArgb(18, 33, 25),
-        _ => Color.FromArgb(29, 30, 43)
+        LauncherTheme.Ocean => Color.FromArgb(41, 50, 63),
+        LauncherTheme.Forest => Color.FromArgb(41, 50, 63),
+        _ => Color.FromArgb(41, 50, 63)
     };
     private static Color BorderColor => Color.FromArgb(39, 40, 56);
-    private static Color SuccessColor => Color.FromArgb(54, 211, 153);
+    private static Color SuccessColor => Color.FromArgb(95, 181, 72);
     private static Color ErrorColor => Color.FromArgb(248, 113, 113);
     private static Color MutedColor => _currentTheme switch
     {
-        LauncherTheme.Ocean => Color.FromArgb(145, 157, 174),
-        LauncherTheme.Forest => Color.FromArgb(150, 170, 158),
-        _ => Color.FromArgb(146, 146, 165)
+        LauncherTheme.Ocean => Color.FromArgb(154, 166, 181),
+        LauncherTheme.Forest => Color.FromArgb(154, 166, 181),
+        _ => Color.FromArgb(154, 166, 181)
     };
     internal static Color AccentColor => _currentTheme switch
     {
-        LauncherTheme.Ocean => Color.FromArgb(48, 145, 245),
-        LauncherTheme.Forest => Color.FromArgb(50, 190, 125),
-        _ => Color.FromArgb(139, 92, 246)
+        LauncherTheme.Ocean => Color.FromArgb(95, 181, 72),
+        LauncherTheme.Forest => Color.FromArgb(95, 181, 72),
+        _ => Color.FromArgb(95, 181, 72)
     };
     private static Color AccentSoftColor => _currentTheme switch
     {
-        LauncherTheme.Ocean => Color.FromArgb(20, 42, 68),
-        LauncherTheme.Forest => Color.FromArgb(20, 52, 39),
-        _ => Color.FromArgb(48, 36, 76)
+        LauncherTheme.Ocean => Color.FromArgb(41, 50, 63),
+        LauncherTheme.Forest => Color.FromArgb(41, 50, 63),
+        _ => Color.FromArgb(41, 50, 63)
     };
     internal static Color BlueAccentColor => _currentTheme switch
     {
-        LauncherTheme.Ocean => Color.FromArgb(125, 190, 255),
-        LauncherTheme.Forest => Color.FromArgb(135, 225, 175),
-        _ => Color.FromArgb(167, 139, 250)
+        LauncherTheme.Ocean => Color.FromArgb(238, 242, 246),
+        LauncherTheme.Forest => Color.FromArgb(238, 242, 246),
+        _ => Color.FromArgb(238, 242, 246)
     };
 
     private const int WmNcLButtonDown = 0x00A1;
@@ -333,9 +333,9 @@ internal sealed class LauncherForm : Form
         var sidebar = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 220,
+            Width = 200,
             BackColor = SidebarColor,
-            Padding = new Padding(14, 18, 14, 16)
+            Padding = new Padding(16, 24, 16, 16)
         };
 
         var brand = new Panel
@@ -495,8 +495,8 @@ internal sealed class LauncherForm : Form
         var bottomBar = new TableLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 72,
-            Padding = new Padding(24, 8, 24, 8),
+            Height = 96,
+            Padding = new Padding(32, 16, 32, 16),
             ColumnCount = 4,
             RowCount = 1,
             BackColor = CanvasColor
@@ -567,15 +567,16 @@ internal sealed class LauncherForm : Form
             Text = $"{symbol}    {text}",
             Tag = pageName,
             Dock = DockStyle.Top,
-            Height = 48,
+            Height = 40,
             TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(12, 0, 0, 0),
+            Padding = new Padding(16, 0, 0, 0),
             Font = new Font("Segoe UI Semibold", 10, FontStyle.Bold),
             FlatStyle = FlatStyle.Flat,
             BackColor = SidebarColor,
             ForeColor = MutedColor,
             Cursor = Cursors.Hand
         };
+        button.Margin = new Padding(0, 0, 0, 8);
         button.FlatAppearance.BorderSize = 0;
         button.FlatAppearance.MouseOverBackColor = AccentSoftColor;
         button.MouseEnter += (_, _) =>
@@ -5156,31 +5157,31 @@ internal sealed class LaunchButton : Button
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Parent?.BackColor ?? BackColor);
         var bounds = new Rectangle(1, 1, Width - 3, Height - 3);
-        int diameter = Math.Min(24, Math.Min(bounds.Width, bounds.Height));
-        using var shape = new GraphicsPath();
-        shape.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
-        shape.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
-        shape.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
-        shape.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
-        shape.CloseFigure();
-
         bool active = Enabled || IsLaunching;
-        Color start = active ? ControlPaint.Light(LauncherForm.AccentColor, 0.18f) : Color.FromArgb(49, 45, 63);
-        Color end = active ? ControlPaint.Dark(LauncherForm.AccentColor, 0.18f) : Color.FromArgb(35, 32, 45);
-        if (Enabled && _hovered)
+        var grass = Color.FromArgb(95, 181, 72);
+        var grassDark = Color.FromArgb(60, 122, 45);
+        var grassHover = Color.FromArgb(105, 191, 82);
+        Color buttonColor = active
+            ? (_hovered ? grassHover : grass)
+            : Color.FromArgb(41, 50, 63);
+        if (_pressed && active)
         {
-            start = _pressed
-                ? LauncherForm.AccentColor
-                : ControlPaint.Light(LauncherForm.AccentColor, 0.3f);
+            buttonColor = grassDark;
         }
-        using var background = new LinearGradientBrush(bounds, start, end, 0f);
-        g.FillPath(background, shape);
-        using var border = new Pen(active
-            ? Color.FromArgb(165, LauncherForm.BlueAccentColor)
-            : Color.FromArgb(70, 64, 84));
-        g.DrawPath(border, shape);
 
-        Color contentColor = active ? Color.White : Color.FromArgb(154, 146, 160);
+        var shadowBounds = new Rectangle(bounds.Left, bounds.Top + 5, bounds.Width, bounds.Height - 5);
+        using (var shadowPath = new GraphicsPath())
+        using (var shadow = new SolidBrush(grassDark))
+        {
+            shadowPath.AddRectangle(shadowBounds);
+            g.FillPath(shadow, shadowPath);
+        }
+        using var background = new SolidBrush(buttonColor);
+        g.FillRectangle(background, bounds);
+        using var border = new Pen(buttonColor);
+        g.DrawRectangle(border, bounds);
+
+        Color contentColor = active ? Color.FromArgb(13, 26, 9) : Color.FromArgb(154, 166, 181);
         int iconX = 20;
         int centerY = Height / 2;
         if (IsLaunching)
