@@ -725,15 +725,16 @@ internal sealed class LauncherForm : Form
             BackColor = CanvasColor,
             ColumnCount = 1,
             RowCount = 2,
-            Margin = new Padding(0)
+            Margin = new Padding(0),
+            AutoScroll = true
         };
-        dashboard.RowStyles.Add(new RowStyle(SizeType.Percent, 54));
-        dashboard.RowStyles.Add(new RowStyle(SizeType.Percent, 46));
+        dashboard.RowStyles.Add(new RowStyle(SizeType.Absolute, 264));
+        dashboard.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));
 
-        var hero = CreateCard(225);
+        var hero = CreateCard(264);
         hero.Dock = DockStyle.Fill;
-        hero.Margin = new Padding(0, 0, 0, 14);
-        hero.Padding = new Padding(24);
+        hero.Margin = new Padding(0, 0, 0, 16);
+        hero.Padding = new Padding(24, 16, 24, 16);
         var heroLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -849,7 +850,7 @@ internal sealed class LauncherForm : Form
         lowerCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
         lowerCards.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var newsCard = CreateCard(180);
+        var newsCard = CreateCard(220);
         newsCard.Dock = DockStyle.Fill;
         newsCard.Margin = new Padding(0, 0, 12, 0);
         newsCard.Padding = new Padding(18);
@@ -875,7 +876,7 @@ internal sealed class LauncherForm : Form
         newsCard.Controls.Add(newsButton);
         lowerCards.Controls.Add(newsCard, 0, 0);
 
-        var quickCard = CreateCard(180);
+        var quickCard = CreateCard(220);
         quickCard.Dock = DockStyle.Fill;
         quickCard.Margin = new Padding(0, 0, 12, 0);
         quickCard.Padding = new Padding(18);
@@ -886,7 +887,7 @@ internal sealed class LauncherForm : Form
         AddHomeShortcut(quickCard, "PROFILES", "profiles", new Point(136, 99));
         lowerCards.Controls.Add(quickCard, 1, 0);
 
-        var statsCard = CreateCard(180);
+        var statsCard = CreateCard(220);
         statsCard.Dock = DockStyle.Fill;
         statsCard.Margin = new Padding(0);
         statsCard.Padding = new Padding(18);
